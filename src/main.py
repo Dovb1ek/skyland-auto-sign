@@ -10,6 +10,8 @@ import push
 from skyland import start
 
 exit_when_fail_env = os.environ.get('EXIT_WHEN_FAIL')
+# 默认开启失败退出：只有显式设为 off 时才关闭，避免签到失败却显示绿勾
+exit_when_fail = (exit_when_fail_env or '').strip().lower() != 'off'
 use_proxy = os.environ.get('USE_PROXY')
 
 def config_logger():
@@ -91,6 +93,7 @@ if __name__ == '__main__':
     logging.info(f'complete with {(end_time - start_time) * 1000} ms')
     logging.info('===========ending============')
 
-    logging.info(f'exit_when_fail_env: {exit_when_fail_env}, success: {success}')
-    if (exit_when_fail_env == "on") and not success:
+    logging.info(f'exit_when_fail_env: {exit_when_fail_env}, exit_when_fail: {exit_when_fail}, success: {success}')
+    # 有任意角色签到失败时，让进程返回非零，Actions 显示红色失败
+    if exit_when_fail and not success:
         exit(1)
