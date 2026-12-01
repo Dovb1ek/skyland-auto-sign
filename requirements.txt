@@ -1,2 +1,2 @@
-requests
-cryptography
+requests>=2.32.0,<3
+cryptography>=43.0.0,<47
