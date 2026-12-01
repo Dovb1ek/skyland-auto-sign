@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import json
 import logging
-import os.path
+import os
 import threading
 import time
 from getpass import getpass
@@ -84,7 +84,8 @@ def generate_signature(path, body_or_query):
     s = path + body_or_query + t + header_ca_str
     hex_s = hmac.new(token, s.encode('utf-8'), hashlib.sha256).hexdigest()
     md5 = hashlib.md5(hex_s.encode('utf-8')).hexdigest().encode('utf-8').decode('utf-8')
-    logging.info(f'算出签名: {md5}')
+    # 签名值不必要打到 INFO 日志（公开仓库的 Actions 日志任何人可见）
+    logging.debug(f'算出签名: {md5}')
     return md5, header_ca
 
 
@@ -181,7 +182,9 @@ def get_binding_list():
         logging.error(f"请求角色列表出现问题：{resp['message']}")
         if resp.get('message') == '用户未登录':
             logging.error(f'用户登录可能失效了，请重新运行此程序！')
-            os.remove(token_save_name)
+            # Actions 下没有该文件；本地下也避免凭据文件被误删
+            if os.path.isfile(token_save_name):
+                os.remove(token_save_name)
             return []
     for i in resp['data']['list']:
         # 也许有些游戏没有签到功能？
@@ -194,7 +197,7 @@ def get_binding_list():
 
 
 def sign_for_arknights(data: dict):
-    # 返回是否成功，消息
+    # 返回 (是否成功, 消息列表)
     body = {
         'gameId': data.get('gameId'),
         'uid': data.get('uid')
@@ -206,26 +209,31 @@ def sign_for_arknights(data: dict):
     channel = data.get("channelName")
     nickname = data.get('nickName') or ''
     if resp.get('code') != 0:
-        return [
-            f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{resp["message"]}']
+        return False, [f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{resp["message"]}']
     result = ''
     awards = resp['data']['awards']
     for j in awards:
         res = j['resource']
         result += f'{res["name"]}×{j.get("count") or 1}'
-    return [f'[{game_name}]角色{nickname}({channel})签到成功，获得了{result}']
+    return True, [f'[{game_name}]角色{nickname}({channel})签到成功，获得了{result}']
 
 
 def sign_for_endfield(data: dict):
-    roles: list[dict] = data.get('roles')
+    # 返回 (是否成功, 消息列表)
+    roles: list[dict] = data.get('roles') or []
     game_name = data.get('gameName')
     channel = data.get("channelName")
     result = []
+    all_success = True
+    if not roles:
+        # 没有绑定终末地角色属于跳过，不算签到失败
+        return True, [f'[{game_name}]没有绑定角色，跳过签到']
     for i in roles:
         nickname = i.get('nickname') or ''
         resp = do_sign_for_endfield(i)
         j = resp.json()
         if j['code'] != 0:
+            all_success = False
             result.append(f'[{game_name}]角色{nickname}({channel})签到失败了！原因:{j["message"]}')
         else:
             awards_result = []
@@ -239,7 +247,7 @@ def sign_for_endfield(data: dict):
                 awards_result.append(f'{award_name}×{award_count}')
 
             result.append(f'[{game_name}]角色{nickname}({channel})签到成功，获得了:{",".join(awards_result)}')
-    return result
+    return all_success, result
 
 
 def do_sign_for_endfield(role: dict):
@@ -262,16 +270,24 @@ def do_sign(cred_resp):
     http_local.header['cred'] = cred_resp['cred']
     characters = get_binding_list()
     success = True
-    logs_out = []  # 新增：用于 Server酱³ 的汇总文本
+    logs_out = []  # 用于 Server酱³ 的汇总文本
     for i in characters:
         app_code = i['appCode']
-        msg = None
-        if app_code == 'arknights':
-            msg = sign_for_arknights(i)
-        elif app_code == 'endfield':
-            msg = sign_for_endfield(i)
+        try:
+            if app_code == 'arknights':
+                ok, msg = sign_for_arknights(i)
+            elif app_code == 'endfield':
+                ok, msg = sign_for_endfield(i)
+            else:
+                continue
+        except Exception as ex:
+            ok = False
+            msg = [f'[{app_code}]签到时发生异常：{str(ex)}']
+            logging.error(msg[0], exc_info=ex)
+        # 任一角色失败都把整体标记为失败，让 Actions 正确报红
+        if not ok:
+            success = False
         logging.info(msg)
-
         logs_out.extend(msg)
 
     return success, logs_out
@@ -342,7 +358,7 @@ def input_for_token():
 def start():
     token = init_token()
     success = True
-    all_logs = []  # 新增：汇总所有账号/角色的输出
+    all_logs = []  # 汇总所有账号/角色的输出
     for i in token:
         try:
             sign_success, logs_out = do_sign(get_cred_by_token(i))
@@ -354,6 +370,8 @@ def start():
             logging.error(err, exc_info=ex)
             all_logs.append(err)
             success = False
-    logging.info("签到完成！")
-
+    if success:
+        logging.info("签到完成！")
+    else:
+        logging.warning("签到结束，但存在失败项，请查看上方日志或推送内容")
     return success, all_logs
