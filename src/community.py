@@ -38,6 +38,7 @@ POST_PAGE_SIZE = '10'
 POST_MAX_PAGES = 5
 
 ACTION_LIKE = 12        # 点赞动作码
+POST_LINK_BASE = 'https://www.skland.com/article?id='  # 帖子网页链接前缀，id 即 item.id
 REQUEST_INTERVAL = 0.3  # 连续写操作之间的间隔，避免触发风控
 REQUEST_TIMEOUT = 20
 REQUEST_RETRIES = 2
@@ -283,14 +284,19 @@ def _submit_comment(client, post_id, text):
     return client.request('POST', '/api/v2/comment/submit', body=body, action='评论帖子')
 
 
+def _post_link(post_id):
+    """把帖子 item.id 拼成森空岛网页链接。"""
+    return f"{POST_LINK_BASE}{parse.quote(str(post_id))}"
+
+
 def _run_comments(client, candidates, stats, limits, notes):
-    """随机挑候选帖评论，返回已评论的帖子标题列表。"""
+    """随机挑候选帖评论，返回已评论帖子列表 [{'id','title'}]。"""
     texts = _comment_texts()
     order = list(texts)
     random.shuffle(order)
     random.shuffle(candidates)
     my_uid = _get_my_uid(client)
-    done_titles = []
+    done = []
     for cand in candidates:
         if stats['comment'] >= limits['comment']:
             break
@@ -304,9 +310,9 @@ def _run_comments(client, candidates, stats, limits, notes):
             notes.append(str(ex))
             break
         stats['comment'] += 1
-        done_titles.append(cand['title'] or f"帖子{cand['id']}")
+        done.append({'id': cand['id'], 'title': cand['title'] or f"帖子{cand['id']}"})
         time.sleep(REQUEST_INTERVAL * 2)
-    return done_titles
+    return done
 
 
 # -------------------------------------------------------------- 帖子任务 --
@@ -444,9 +450,9 @@ def run(cred_resp):
             break
 
     # 3. 评论（随机挑帖子；失败/风控只提示，不影响整体）
-    commented_titles = []
+    commented = []
     if limits['comment'] > 0 and candidates:
-        commented_titles = _run_comments(client, candidates, stats, limits, notes)
+        commented = _run_comments(client, candidates, stats, limits, notes)
 
     logs.append(
         f"{tag}浏览 {stats['view']}/{limits['view']} | "
@@ -454,8 +460,8 @@ def run(cred_resp):
         f"分享 {stats['share']}/{limits['share']} | "
         f"评论 {stats['comment']}/{limits['comment']}"
     )
-    if commented_titles:
-        logs.append(f"{tag}已评论：{'、'.join('《' + t + '》' for t in commented_titles)}")
+    for c in commented:
+        logs.append(f"{tag}已评论：《{c['title']}》 {_post_link(c['id'])}")
     if notes:
         # 去重后一次性提示，避免刷屏
         logs.append(f"{tag}部分操作提示：{'；'.join(dict.fromkeys(notes))}")
