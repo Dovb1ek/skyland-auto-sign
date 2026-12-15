@@ -1,10 +1,13 @@
 import logging
 import os
 import re
-from datetime import date
+from datetime import datetime, timedelta, timezone
 from typing import Tuple
 
 import requests
+
+# GitHub Actions 的 runner 使用 UTC，标题按北京时间（UTC+8）显示
+_BEIJING_TZ = timezone(timedelta(hours=8))
 
 
 def _format_serverchan_desp(all_logs: list[str]) -> str:
@@ -33,7 +36,7 @@ def push_serverchan3(all_logs: list[str]):
     if not sendkey:
         return
 
-    title = f'森空岛自动签到结果 - {date.today().strftime("%Y-%m-%d")}'
+    title = f'森空岛自动签到结果 - {datetime.now(_BEIJING_TZ).strftime("%Y-%m-%d")}'
 
     desp = _format_serverchan_desp(all_logs)
 
