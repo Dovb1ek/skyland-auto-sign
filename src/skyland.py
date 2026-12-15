@@ -196,6 +196,17 @@ def get_binding_list():
     return v
 
 
+def _is_already_signed(message) -> bool:
+    """
+    森空岛对「今天已经签过了」也返回非 0 的 code（message 为「请勿重复签到！」），
+    这不是失败：手动触发时与定时任务撞在同一天、或定时任务多跑一次都会遇到。
+    只有这种情况按成功/已签到处理，其它错误照常算失败。
+    """
+    if not message:
+        return False
+    return any(k in message for k in ('重复签到', '已签到', '已经签到'))
+
+
 def sign_for_arknights(data: dict):
     # 返回 (是否成功, 消息列表)
     body = {
@@ -209,7 +220,10 @@ def sign_for_arknights(data: dict):
     channel = data.get("channelName")
     nickname = data.get('nickName') or ''
     if resp.get('code') != 0:
-        return False, [f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{resp["message"]}']
+        reason = resp.get('message') or ''
+        if _is_already_signed(reason):
+            return True, [f'[{game_name}]角色{nickname}({channel})今日已签到（{reason}），跳过']
+        return False, [f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{reason}']
     result = ''
     awards = resp['data']['awards']
     for j in awards:
@@ -233,8 +247,12 @@ def sign_for_endfield(data: dict):
         resp = do_sign_for_endfield(i)
         j = resp.json()
         if j['code'] != 0:
-            all_success = False
-            result.append(f'[{game_name}]角色{nickname}({channel})签到失败了！原因:{j["message"]}')
+            reason = j.get('message') or ''
+            if _is_already_signed(reason):
+                result.append(f'[{game_name}]角色{nickname}({channel})今日已签到（{reason}），跳过')
+            else:
+                all_success = False
+                result.append(f'[{game_name}]角色{nickname}({channel})签到失败了！原因:{reason}')
         else:
             awards_result = []
             result_data: dict = j['data']
