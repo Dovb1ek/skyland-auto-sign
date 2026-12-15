@@ -5,14 +5,21 @@
   2. 浏览帖子（默认 5 条）
   3. 点赞帖子（默认 10 条）
   4. 分享（默认 1 次）
+  5. 评论帖子（默认 1 条，随机挑帖子；可用 SKYLAND_COMMENT=off 关闭）
 以上是 App 内社区经验 / 版区等级相关的每日任务项。
 
 接口来自社区逆向实现，无官方文档；官方改版后可能失效。
+评论接口（POST /api/v2/comment/submit）来自 endprotocol 2026-12-05 抓包，
+属于抓包验证、未做过大规模实测的接口，失败只记录提示、不会让整体签到失败。
 """
 
 import logging
 import os
+import random
+import re
+import string
 import time
+import uuid
 from urllib import parse
 
 import requests
@@ -36,6 +43,16 @@ REQUEST_TIMEOUT = 20
 REQUEST_RETRIES = 2
 
 ALREADY_DONE_HINTS = ('重复签到', '已签到', '已检票', '已分享', '已经分享')
+
+# 评论任务的默认文案池：SKYLAND_COMMENT_TEXTS 可用 | 或换行分隔自定义
+DEFAULT_COMMENT_TEXTS = (
+    '感谢分享，内容很有帮助，学到了不少东西！',
+    '路过看看，帖子写得挺用心的，支持一下～',
+    '这个分享挺有意思的，期待后续更多内容！',
+    '看完感觉收获满满，谢谢楼主的整理与分享。',
+    '写得挺好的，先收藏了，有空再回来细看。',
+)
+COMMENT_MAX_COUNT = 10   # 单账号单日评论上限，防止配置失误刷屏
 
 
 class CommunityError(Exception):
@@ -170,6 +187,125 @@ def _do_checkin(client):
         raise
 
 
+# -------------------------------------------------------------- 评论任务 --
+
+def _comment_texts():
+    raw = (os.environ.get('SKYLAND_COMMENT_TEXTS') or '').strip()
+    if raw:
+        parts = [p.strip() for p in re.split(r'[|\n]+', raw) if p.strip()]
+        if parts:
+            return parts
+    return list(DEFAULT_COMMENT_TEXTS)
+
+
+def _gen_id(length):
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(random.choice(alphabet) for _ in range(length))
+
+
+def _build_comment_document(text):
+    """构造评论富文本 document（结构照 endprotocol 抓包，只含一个 text 块）。"""
+    doc_id = _gen_id(24)
+    block_id = 'u_' + _gen_id(22)
+    return {
+        'id': doc_id,
+        'blockIds': [block_id],
+        'blockMap': {
+            block_id: {
+                'id': block_id,
+                'parentId': doc_id,
+                'align': 'left',
+                'kind': 'text',
+                'text': {
+                    'kind': 'body',
+                    'inlineElements': [{
+                        'bold': False,
+                        'italic': False,
+                        'strikeThrough': False,
+                        'underline': False,
+                        'color': '',
+                        'kind': 'text',
+                        'text': {'text': text},
+                    }],
+                },
+            },
+        },
+        'authorMap': {},
+        'version': '',
+    }
+
+
+def _get_my_uid(client):
+    """取当前社区用户 id，用于避免重复评论同一帖；取不到返回 None。"""
+    try:
+        data = client.request('GET', '/api/v1/user', action='获取当前用户')
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    user = data.get('user') if isinstance(data.get('user'), dict) else {}
+    uid = user.get('id') or data.get('userId') or data.get('id')
+    return str(uid) if uid not in (None, '') else None
+
+
+def _already_commented(client, post_id, my_uid):
+    """已在该帖下留过自己的顶层评论则返回 True；查询失败按未评论处理。"""
+    if not my_uid:
+        return False
+    try:
+        data = client.request(
+            'GET', '/api/v2/comment/list-by-item',
+            query={
+                'itemId': str(post_id),
+                'sortType': 'hot',
+                'pageToken': '',
+                'pageSize': '10',
+                'listId': str(uuid.uuid4()),
+            },
+            action='查询帖子评论',
+        )
+    except Exception:
+        return False
+    for row in data.get('list') or []:
+        comment = (row or {}).get('comment') or {}
+        if str(comment.get('userId')) == my_uid:
+            return True
+    return False
+
+
+def _submit_comment(client, post_id, text):
+    body = {
+        'replyToObjectKind': 'item',
+        'replyToObjectId': str(post_id),
+        'document': _build_comment_document(text),
+        'images': [],
+    }
+    return client.request('POST', '/api/v2/comment/submit', body=body, action='评论帖子')
+
+
+def _run_comments(client, candidates, stats, limits, notes):
+    """随机挑候选帖评论，返回已评论的帖子标题列表。"""
+    texts = _comment_texts()
+    random.shuffle(candidates)
+    my_uid = _get_my_uid(client)
+    done_titles = []
+    for cand in candidates:
+        if stats['comment'] >= limits['comment']:
+            break
+        if _already_commented(client, cand['id'], my_uid):
+            continue
+        text = random.choice(texts)
+        try:
+            _submit_comment(client, cand['id'], text)
+        except CommunityError as ex:
+            notes.append(str(ex))
+            break
+        stats['comment'] += 1
+        done_titles.append(cand['title'] or f"帖子{cand['id']}")
+        time.sleep(REQUEST_INTERVAL * 2)
+    return done_titles
+
+
 # -------------------------------------------------------------- 帖子任务 --
 
 def _fetch_posts(client, zone, page_token=''):
@@ -245,10 +381,13 @@ def run(cred_resp):
     if not enabled():
         return True, []
 
+    comment_off = (os.environ.get('SKYLAND_COMMENT') or '').strip().lower() in ('off', '0', 'false', 'no')
     limits = {
         'view': _env_int('SKYLAND_VIEW_COUNT', 5),
         'like': _env_int('SKYLAND_LIKE_COUNT', 10),
         'share': _env_int('SKYLAND_SHARE_COUNT', 1),
+        # 评论默认 1 条/账号/天，SKYLAND_COMMENT=off 可整体关闭
+        'comment': 0 if comment_off else min(_env_int('SKYLAND_COMMENT_COUNT', 1), COMMENT_MAX_COUNT),
     }
     tag = f'[社区任务·{ZONE_NAME}]'
     logs = []
@@ -273,8 +412,9 @@ def run(cred_resp):
         logs.append(f'{tag}没有可用帖子分类，跳过浏览/点赞/分享')
         return True, logs
 
-    stats = {'view': 0, 'like': 0, 'share': 0}
+    stats = {'view': 0, 'like': 0, 'share': 0, 'comment': 0}
     notes = []
+    candidates = []
     page_token = ''
     for _ in range(POST_MAX_PAGES):
         if _done(stats, limits):
@@ -290,16 +430,28 @@ def run(cred_resp):
         for post in posts:
             if _done(stats, limits):
                 break
+            item = post.get('item') or {}
+            post_id = item.get('id')
+            if post_id:
+                candidates.append({'id': str(post_id), 'title': item.get('title') or ''})
             _handle_post(client, post, stats, limits, notes)
         page_token = str(data.get('pageToken') or '')
         if not data.get('hasMore') or not page_token:
             break
 
+    # 3. 评论（随机挑帖子；失败/风控只提示，不影响整体）
+    commented_titles = []
+    if limits['comment'] > 0 and candidates:
+        commented_titles = _run_comments(client, candidates, stats, limits, notes)
+
     logs.append(
         f"{tag}浏览 {stats['view']}/{limits['view']} | "
         f"点赞 {stats['like']}/{limits['like']} | "
-        f"分享 {stats['share']}/{limits['share']}"
+        f"分享 {stats['share']}/{limits['share']} | "
+        f"评论 {stats['comment']}/{limits['comment']}"
     )
+    if commented_titles:
+        logs.append(f"{tag}已评论：{'、'.join('《' + t + '》' for t in commented_titles)}")
     if notes:
         # 去重后一次性提示，避免刷屏
         logs.append(f"{tag}部分操作提示：{'；'.join(dict.fromkeys(notes))}")
