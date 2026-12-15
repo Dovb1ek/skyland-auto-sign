@@ -6,6 +6,8 @@
   3. 点赞帖子（默认 10 条）
   4. 分享（默认 1 次）
   5. 评论帖子（默认 5 条，随机挑帖子；可用 SKYLAND_COMMENT=off 关闭）
+    评论前会查询当日评论任务进度：任务已完成（如 5/5）则跳过评论，
+    部分完成则只补差额，避免手动重跑或异常重跑时重复刷评论。
 以上是 App 内社区经验 / 版区等级相关的每日任务项。
 
 接口来自社区逆向实现，无官方文档；官方改版后可能失效。
@@ -54,6 +56,8 @@ DEFAULT_COMMENT_TEXTS = (
     '写得挺好的，先收藏了，有空再回来细看。',
 )
 COMMENT_MAX_COUNT = 10   # 单账号单日评论上限，防止配置失误刷屏
+COMMENT_TASK_HINTS = ('评论', 'comment')  # 每日任务定义里评论任务的名称关键字
+COMMENT_TASK_DEFAULT_TOTAL = 5  # 任务定义缺 maxCount 时的每日评论任务次数
 
 
 class CommunityError(Exception):
@@ -81,6 +85,12 @@ def _env_int(name, default):
     except ValueError:
         logging.warning(f'环境变量 {name}={raw!r} 不是整数，使用默认值 {default}')
         return default
+
+
+def _comment_check_enabled():
+    """是否在评论前查询每日评论任务进度，默认开启；SKYLAND_COMMENT_CHECK=off 可关闭。"""
+    raw = (os.environ.get('SKYLAND_COMMENT_CHECK') or '').strip().lower()
+    return raw not in ('off', '0', 'false', 'no')
 
 
 # -------------------------------------------------------------- 客户端 --
@@ -284,6 +294,59 @@ def _submit_comment(client, post_id, text):
     return client.request('POST', '/api/v2/comment/submit', body=body, action='评论帖子')
 
 
+def _query_comment_progress(client):
+    """查询今日评论任务完成情况，返回 (已完成次数, 每日任务次数, 任务名)。
+
+    接口来自 gacha-sign 整理的 skland.yaml：
+      GET /api/v1/score/tasks        任务定义（data.list[].tasks[]: id/name/maxCount）
+      GET /api/v1/score/daily-task  ?gameId=3  今日进度（data.list[]: id/gameId/count）
+    查不到评论任务或进度时抛 CommunityError，由调用方决定按安全策略跳过。
+    """
+    data = client.request('GET', '/api/v1/score/tasks', action='查询每日任务定义')
+    groups = [g for g in (data.get('list') or []) if isinstance(g, dict)]
+    # 优先取终末地（gameId=3）分组，找不到再回退到其他分组
+    groups.sort(key=lambda g: 0 if str(g.get('gameId')) == ZONE_GAME_ID else 1)
+
+    task = None
+    names = []
+    for group in groups:
+        for item in group.get('tasks') or []:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get('name') or '')
+            names.append(name)
+            keyword = name.lower()
+            if task is None and any(hint in keyword for hint in COMMENT_TASK_HINTS):
+                task = item
+    if task is None:
+        raise CommunityError(f'任务定义里未找到评论任务（现有任务：{"、".join(names[:20]) or "空"}）')
+
+    task_id = str(task.get('id'))
+    task_name = str(task.get('name') or '评论任务')
+    try:
+        total = int(task.get('maxCount'))
+    except (TypeError, ValueError):
+        total = 0
+    if total <= 0:
+        total = COMMENT_TASK_DEFAULT_TOTAL
+
+    progress = client.request(
+        'GET', '/api/v1/score/daily-task',
+        query={'gameId': ZONE_GAME_ID},
+        action='查询每日任务进度',
+    )
+    entries = [e for e in (progress.get('list') or []) if isinstance(e, dict)]
+    matched = [e for e in entries if str(e.get('id')) == task_id]
+    if not matched:
+        raise CommunityError(f'每日任务进度里未找到评论任务（id={task_id}，{task_name}）')
+    entry = next((e for e in matched if str(e.get('gameId')) == ZONE_GAME_ID), matched[0])
+    try:
+        done = max(0, int(entry.get('count') or 0))
+    except (TypeError, ValueError):
+        raise CommunityError(f'每日任务进度中评论任务次数格式异常：{entry.get("count")!r}')
+    return done, total, task_name
+
+
 def _post_link(post_id):
     """把帖子 item.id 拼成森空岛网页链接。"""
     return f"{POST_LINK_BASE}{parse.quote(str(post_id))}"
@@ -417,6 +480,37 @@ def run(cred_resp):
         return False, [f'{tag}检票失败：{ex}']
     logs.append(f'{tag}检票：{state}')
 
+    # 评论前检测今日评论任务进度：已完成则不再评论，部分完成则只补差额
+    comment_skip = None
+    if limits['comment'] > 0:
+        if not _comment_check_enabled():
+            logs.append(f'{tag}已通过 SKYLAND_COMMENT_CHECK=off 关闭评论进度检测，按配置直接评论')
+        else:
+            try:
+                done, total, task_name = _query_comment_progress(client)
+            except Exception as ex:
+                comment_skip = '进度查询失败'
+                logs.append(f'{tag}评论任务进度查询失败：{ex}；为避免重复评论，本次跳过评论')
+                limits['comment'] = 0
+            else:
+                if done >= total:
+                    comment_skip = f'今日已完成 {done}/{total}'
+                    logs.append(f'{tag}今日评论任务已完成（{done}/{total}，{task_name}），跳过评论')
+                    limits['comment'] = 0
+                elif done > 0:
+                    configured = limits['comment']
+                    if done >= configured:
+                        comment_skip = f'今日已完成 {done}/{total}'
+                        logs.append(
+                            f'{tag}今日评论已完成 {done}/{total}（配置上限 {configured} 条），跳过评论'
+                        )
+                        limits['comment'] = 0
+                    else:
+                        limits['comment'] = configured - done
+                        logs.append(
+                            f'{tag}今日评论进度 {done}/{total}，本次最多再评论 {limits["comment"]} 条'
+                        )
+
     # 2. 浏览 / 点赞 / 分享
     if zone['cateId'] is None:
         logs.append(f'{tag}没有可用帖子分类，跳过浏览/点赞/分享')
@@ -454,11 +548,14 @@ def run(cred_resp):
     if limits['comment'] > 0 and candidates:
         commented = _run_comments(client, candidates, stats, limits, notes)
 
+    if comment_skip:
+        comment_part = f'评论 跳过（{comment_skip}）'
+    else:
+        comment_part = f"评论 {stats['comment']}/{limits['comment']}"
     logs.append(
         f"{tag}浏览 {stats['view']}/{limits['view']} | "
         f"点赞 {stats['like']}/{limits['like']} | "
-        f"分享 {stats['share']}/{limits['share']} | "
-        f"评论 {stats['comment']}/{limits['comment']}"
+        f"分享 {stats['share']}/{limits['share']} | {comment_part}"
     )
     for c in commented:
         logs.append(f"{tag}已评论：《{c['title']}》 {_post_link(c['id'])}")
