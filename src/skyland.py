@@ -361,9 +361,24 @@ def start():
     all_logs = []  # 汇总所有账号/角色的输出
     for i in token:
         try:
-            sign_success, logs_out = do_sign(get_cred_by_token(i))
+            cred_resp = get_cred_by_token(i)
+            sign_success, logs_out = do_sign(cred_resp)
             all_logs.extend(logs_out)
             if not sign_success:
+                success = False
+
+            # 社区任务（《明日方舟：终末地》版区检票 + 浏览/点赞/分享）
+            try:
+                import community
+                community_ok, community_logs = community.run(cred_resp)
+            except Exception as ex:
+                community_ok = False
+                community_logs = [f'[社区任务]执行异常：{ex}']
+                logging.error(community_logs[0], exc_info=ex)
+            for line in community_logs:
+                logging.info(line)
+            all_logs.extend(community_logs)
+            if not community_ok:
                 success = False
         except Exception as ex:
             err = f'签到失败，原因：{str(ex)}'
