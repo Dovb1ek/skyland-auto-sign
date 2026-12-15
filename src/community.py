@@ -55,7 +55,7 @@ DEFAULT_COMMENT_TEXTS = (
     '看完感觉收获满满，谢谢楼主的整理与分享。',
     '写得挺好的，先收藏了，有空再回来细看。',
 )
-COMMENT_MAX_COUNT = 10   # 单账号单日评论上限，防止配置失误刷屏
+COMMENT_MAX_COUNT = 5    # 单账号单日评论上限（每日评论任务需求即 5 条），防止配置失误刷屏
 COMMENT_TASK_HINTS = ('评论', 'comment')  # 每日任务定义里评论任务的名称关键字
 COMMENT_TASK_DEFAULT_TOTAL = 5  # 任务定义缺 maxCount 时的每日评论任务次数
 
@@ -493,6 +493,8 @@ def run(cred_resp):
                 logs.append(f'{tag}评论任务进度查询失败：{ex}；为避免重复评论，本次跳过评论')
                 limits['comment'] = 0
             else:
+                # 以每日任务上限 total 为硬边界：配置值再高也不会超过任务需求
+                limits['comment'] = min(limits['comment'], total)
                 if done >= total:
                     comment_skip = f'今日已完成 {done}/{total}'
                     logs.append(f'{tag}今日评论任务已完成（{done}/{total}，{task_name}），跳过评论')
