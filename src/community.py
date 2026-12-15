@@ -5,7 +5,7 @@
   2. 浏览帖子（默认 5 条）
   3. 点赞帖子（默认 10 条）
   4. 分享（默认 1 次）
-  5. 评论帖子（默认 1 条，随机挑帖子；可用 SKYLAND_COMMENT=off 关闭）
+  5. 评论帖子（默认 5 条，随机挑帖子；可用 SKYLAND_COMMENT=off 关闭）
 以上是 App 内社区经验 / 版区等级相关的每日任务项。
 
 接口来自社区逆向实现，无官方文档；官方改版后可能失效。
@@ -35,7 +35,7 @@ ZONE_NAME = '明日方舟：终末地'
 POST_CATE_KIND = 20     # 综合讨论 / 论坛分类
 POST_SORT_TYPE = '4'    # 按最新回复
 POST_PAGE_SIZE = '10'
-POST_MAX_PAGES = 3
+POST_MAX_PAGES = 5
 
 ACTION_LIKE = 12        # 点赞动作码
 REQUEST_INTERVAL = 0.3  # 连续写操作之间的间隔，避免触发风控
@@ -286,6 +286,8 @@ def _submit_comment(client, post_id, text):
 def _run_comments(client, candidates, stats, limits, notes):
     """随机挑候选帖评论，返回已评论的帖子标题列表。"""
     texts = _comment_texts()
+    order = list(texts)
+    random.shuffle(order)
     random.shuffle(candidates)
     my_uid = _get_my_uid(client)
     done_titles = []
@@ -294,7 +296,8 @@ def _run_comments(client, candidates, stats, limits, notes):
             break
         if _already_commented(client, cand['id'], my_uid):
             continue
-        text = random.choice(texts)
+        # 先按打乱后的顺序各用一次文案，条数超过文案池再循环
+        text = order[stats['comment'] % len(order)]
         try:
             _submit_comment(client, cand['id'], text)
         except CommunityError as ex:
@@ -327,6 +330,7 @@ def _done(stats, limits):
         stats['view'] >= limits['view']
         and stats['like'] >= limits['like']
         and stats['share'] >= limits['share']
+        and stats['comment'] >= limits['comment']
     )
 
 
@@ -386,8 +390,8 @@ def run(cred_resp):
         'view': _env_int('SKYLAND_VIEW_COUNT', 5),
         'like': _env_int('SKYLAND_LIKE_COUNT', 10),
         'share': _env_int('SKYLAND_SHARE_COUNT', 1),
-        # 评论默认 1 条/账号/天，SKYLAND_COMMENT=off 可整体关闭
-        'comment': 0 if comment_off else min(_env_int('SKYLAND_COMMENT_COUNT', 1), COMMENT_MAX_COUNT),
+        # 评论默认 5 条/账号/天（按每日评论任务 5 次设定），SKYLAND_COMMENT=off 可整体关闭
+        'comment': 0 if comment_off else min(_env_int('SKYLAND_COMMENT_COUNT', 5), COMMENT_MAX_COUNT),
     }
     tag = f'[社区任务·{ZONE_NAME}]'
     logs = []
