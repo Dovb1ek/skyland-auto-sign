@@ -4,20 +4,21 @@ import re
 from datetime import date
 from typing import Tuple
 
-import requests
+import http_client
+from push._config import get_value
 
 
-def push_pushplus(all_logs: list[str]):
+def push_pushplus(all_logs: list[str], config=None):
     # === PUSHPLUS 推送（可选，通过环境变量控制） ===
     # 在本地或 GitHub Actions 设置：
     #   PUSHPLUS_TOKEN: 推送密钥，必填
     #   TITLE：标题
     #   TOPIC：群组
-    token = os.environ.get('PUSHPLUS_TOKEN', '').strip()
+    token = get_value(config, 'PUSHPLUS_TOKEN')
     if not token:
         return
     title = f'森空岛自动签到结果 - {date.today().strftime("%Y-%m-%d")}'
-    topic = os.environ.get('TOPIC', '').strip()
+    topic = get_value(config, 'TOPIC')
     desp = '\n'.join(all_logs) if all_logs else '今日无可用账号或无输出'
 
     api = f"https://www.pushplus.plus/send?token={token}"
@@ -28,7 +29,7 @@ def push_pushplus(all_logs: list[str]):
     }
 
     try:
-        r = requests.post(api, json=payload)
+        r = http_client.post(api, json=payload)
         ok = (r.status_code == 200)
         if not ok:
             logging.error(f"pushplus推送失败,http代码{r.status_code},{r.text}")

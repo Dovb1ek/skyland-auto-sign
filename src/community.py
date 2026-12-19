@@ -22,10 +22,12 @@ import re
 import string
 import time
 import uuid
+from dataclasses import dataclass
 from urllib import parse
 
 import requests
 
+import http_client
 import skyland
 
 ZONAI_BASE = 'https://zonai.skland.com'
@@ -70,10 +72,29 @@ class CommunityError(Exception):
 
 # ---------------------------------------------------------------- 配置 --
 
+@dataclass(frozen=True)
+class CommunityConfig:
+    """一次运行的显式社区任务配置；不传时由环境变量解析（Actions 兼容）。"""
+
+    enabled: bool = True
+    view_count: int = 5
+    like_count: int = 10
+    share_count: int = 1
+    comment_count: int = 5
+    comment_check: bool = True
+    comment_texts: tuple = ()
+
+
+def _bool_env(name, default=True):
+    raw = (os.environ.get(name) or '').strip().lower()
+    if not raw:
+        return default
+    return raw not in ('off', '0', 'false', 'no')
+
+
 def enabled():
     """是否启用社区任务，默认开启；SKYLAND_COMMUNITY=off 可关闭。"""
-    raw = (os.environ.get('SKYLAND_COMMUNITY') or '').strip().lower()
-    return raw not in ('off', '0', 'false', 'no')
+    return _bool_env('SKYLAND_COMMUNITY', True)
 
 
 def _env_int(name, default):
@@ -89,8 +110,27 @@ def _env_int(name, default):
 
 def _comment_check_enabled():
     """是否在评论前查询每日评论任务进度，默认开启；SKYLAND_COMMENT_CHECK=off 可关闭。"""
-    raw = (os.environ.get('SKYLAND_COMMENT_CHECK') or '').strip().lower()
-    return raw not in ('off', '0', 'false', 'no')
+    return _bool_env('SKYLAND_COMMENT_CHECK', True)
+
+
+def _parse_comment_texts(raw):
+    if not raw:
+        return ()
+    return tuple(p.strip() for p in re.split(r'[|\n]+', raw) if p.strip())
+
+
+def config_from_env():
+    """从 SKYLAND_* 环境变量构建配置，保持既有 Actions 用法。"""
+    comment_off = not _bool_env('SKYLAND_COMMENT', True)
+    return CommunityConfig(
+        enabled=enabled(),
+        view_count=_env_int('SKYLAND_VIEW_COUNT', 5),
+        like_count=_env_int('SKYLAND_LIKE_COUNT', 10),
+        share_count=_env_int('SKYLAND_SHARE_COUNT', 1),
+        comment_count=0 if comment_off else _env_int('SKYLAND_COMMENT_COUNT', 5),
+        comment_check=_comment_check_enabled(),
+        comment_texts=_parse_comment_texts((os.environ.get('SKYLAND_COMMENT_TEXTS') or '').strip()),
+    )
 
 
 # -------------------------------------------------------------- 客户端 --
@@ -103,7 +143,7 @@ class _Client:
         self.token = cred_resp['token']
         # 现有签名函数从 thread-local 读取签名 token
         skyland.http_local.token = self.token
-        self.session = requests.Session()
+        self.session = http_client.new_session()
 
     def request(self, method, path, *, query=None, body=None, action='社区任务'):
         url = ZONAI_BASE + path
@@ -200,7 +240,11 @@ def _do_checkin(client):
 
 # -------------------------------------------------------------- 评论任务 --
 
-def _comment_texts():
+def _comment_texts(texts=None):
+    if texts:
+        cleaned = tuple(str(t).strip() for t in texts if str(t).strip())
+        if cleaned:
+            return list(cleaned)
     raw = (os.environ.get('SKYLAND_COMMENT_TEXTS') or '').strip()
     if raw:
         parts = [p.strip() for p in re.split(r'[|\n]+', raw) if p.strip()]
@@ -352,9 +396,9 @@ def _post_link(post_id):
     return f"{POST_LINK_BASE}{parse.quote(str(post_id))}"
 
 
-def _run_comments(client, candidates, stats, limits, notes):
+def _run_comments(client, candidates, stats, limits, notes, texts=None):
     """随机挑候选帖评论，返回已评论帖子列表 [{'id','title'}]。"""
-    texts = _comment_texts()
+    texts = _comment_texts(texts)
     order = list(texts)
     random.shuffle(order)
     random.shuffle(candidates)
@@ -445,22 +489,42 @@ def _handle_post(client, post, stats, limits, notes):
 
 # ----------------------------------------------------------------- 入口 --
 
-def run(cred_resp):
+def _normalize_config(config):
+    if config is None:
+        return config_from_env()
+    if isinstance(config, CommunityConfig):
+        return config
+    if isinstance(config, dict):
+        defaults = CommunityConfig()
+        return CommunityConfig(
+            enabled=bool(config.get('enabled', defaults.enabled)),
+            view_count=int(config.get('view_count', defaults.view_count)),
+            like_count=int(config.get('like_count', defaults.like_count)),
+            share_count=int(config.get('share_count', defaults.share_count)),
+            comment_count=int(config.get('comment_count', defaults.comment_count)),
+            comment_check=bool(config.get('comment_check', defaults.comment_check)),
+            comment_texts=tuple(config.get('comment_texts') or ()),
+        )
+    raise TypeError(f'不支持的社区任务配置类型：{type(config)!r}')
+
+
+def run(cred_resp, config=None):
     """执行终末地版区社区任务，返回 (是否成功, 输出行列表)。
 
+    config 为 CommunityConfig；不传时从环境变量读取（Actions 兼容）。
     只有获取版区/检票这类前置步骤失败才算整体失败；浏览、点赞、分享
     属于尽力而为，失败只记录提示，不影响整体结果。
     """
-    if not enabled():
+    config = _normalize_config(config)
+    if not config.enabled:
         return True, []
 
-    comment_off = (os.environ.get('SKYLAND_COMMENT') or '').strip().lower() in ('off', '0', 'false', 'no')
     limits = {
-        'view': _env_int('SKYLAND_VIEW_COUNT', 5),
-        'like': _env_int('SKYLAND_LIKE_COUNT', 10),
-        'share': _env_int('SKYLAND_SHARE_COUNT', 1),
-        # 评论默认 5 条/账号/天（按每日评论任务 5 次设定），SKYLAND_COMMENT=off 可整体关闭
-        'comment': 0 if comment_off else min(_env_int('SKYLAND_COMMENT_COUNT', 5), COMMENT_MAX_COUNT),
+        'view': max(0, int(config.view_count)),
+        'like': max(0, int(config.like_count)),
+        'share': max(0, int(config.share_count)),
+        # 评论为每日总量上限，硬性不超过每日评论任务需求 5 条
+        'comment': max(0, min(int(config.comment_count), COMMENT_MAX_COUNT)),
     }
     tag = f'[社区任务·{ZONE_NAME}]'
     logs = []
@@ -483,7 +547,7 @@ def run(cred_resp):
     # 评论前检测今日评论任务进度：已完成则不再评论，部分完成则只补差额
     comment_skip = None
     if limits['comment'] > 0:
-        if not _comment_check_enabled():
+        if not config.comment_check:
             logs.append(f'{tag}已通过 SKYLAND_COMMENT_CHECK=off 关闭评论进度检测，按配置直接评论')
         else:
             try:
@@ -548,7 +612,7 @@ def run(cred_resp):
     # 3. 评论（随机挑帖子；失败/风控只提示，不影响整体）
     commented = []
     if limits['comment'] > 0 and candidates:
-        commented = _run_comments(client, candidates, stats, limits, notes)
+        commented = _run_comments(client, candidates, stats, limits, notes, config.comment_texts)
 
     if comment_skip:
         comment_part = f'评论 跳过（{comment_skip}）'

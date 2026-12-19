@@ -1,18 +1,18 @@
 import json
 import logging
 import os
+import sys
 import time
 from datetime import date
 
 import requests
 
+import engine
 import push
-from skyland import start
+import skyland
 
-exit_when_fail_env = os.environ.get('EXIT_WHEN_FAIL')
-# 默认开启失败退出：只有显式设为 off 时才关闭，避免签到失败却显示绿勾
-exit_when_fail = (exit_when_fail_env or '').strip().lower() != 'off'
 use_proxy = os.environ.get('USE_PROXY')
+
 
 def config_logger():
     current_date = date.today().strftime('%Y-%m-%d')
@@ -28,8 +28,6 @@ def config_logger():
     file_handler.setFormatter(formatter)
 
     console_handler = logging.StreamHandler()
-    # console_formatter = logging.Formatter('%(message)s')
-    # console_handler.setFormatter(console_formatter)
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
@@ -45,7 +43,7 @@ def config_logger():
                 if i in data:
                     data[i] = '*****'
             return json.dumps(j, ensure_ascii=False)
-        except:
+        except Exception:
             return text
 
     _get = requests.get
@@ -75,25 +73,41 @@ def config_logger():
         logger.debug(f'POST {args[0]} - {response.status_code} - {filter_code(response.text)}')
         return response
 
-    # 替换 requests 中的方法
+    # 替换 requests 中的方法（仅 CLI / Actions 调试日志用；桌面端不调用本函数）
     requests.get = get
     requests.post = post
 
 
-if __name__ == '__main__':
-    config_logger()
+def main():
+    # 兼容本地旧 src/push/config.ini；Actions 下该文件为空配置，不产生额外行为
+    push.load_config_to_env()
 
-    print('本项目源代码仓库：https://github.com/xxyz30/skyland-auto-sign(因白嫖action被github封禁)')
-    print('https://gitee.com/FancyCabbage/skyland-auto-sign')
+    options = engine.options_from_env()
+    # Actions 无 TTY -> 不会交互；本地命令行无凭据且为终端时保留旧的交互式登录
+    allow_interactive = bool(sys.stdin and sys.stdin.isatty())
+    tokens = skyland.resolve_tokens(allow_interactive=allow_interactive)
+
     logging.info('=========starting==========')
     start_time = time.time()
-    success, all_logs = start()
-    push.push(all_logs)
+    result = engine.run_once(tokens, options)
+    push.push(result.all_logs)
     end_time = time.time()
     logging.info(f'complete with {(end_time - start_time) * 1000} ms')
     logging.info('===========ending============')
 
-    logging.info(f'exit_when_fail_env: {exit_when_fail_env}, exit_when_fail: {exit_when_fail}, success: {success}')
+    exit_when_fail_env = os.environ.get('EXIT_WHEN_FAIL')
+    logging.info(
+        f'exit_when_fail_env: {exit_when_fail_env}, '
+        f'exit_when_fail: {options.exit_when_fail}, success: {result.success}'
+    )
     # 有任意角色签到失败时，让进程返回非零，Actions 显示红色失败
-    if exit_when_fail and not success:
-        exit(1)
+    if options.exit_when_fail and not result.success:
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    config_logger()
+    print('本项目源代码仓库：https://github.com/xxyz30/skyland-auto-sign(因白嫖action被github封禁)')
+    print('https://gitee.com/FancyCabbage/skyland-auto-sign')
+    sys.exit(main())

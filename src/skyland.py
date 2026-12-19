@@ -8,15 +8,13 @@ import time
 from getpass import getpass
 from urllib import parse
 
-import requests
+import requests  # 供既有测试与调用方兼容（http_client 复用同一 requests 模块）
 
+import http_client
 from SecuritySm import get_d_id
 
 token_save_name = 'TOKEN.txt'
 app_code = '4ca99fa6b56cc2ba'
-token_env = os.environ.get('TOKEN')
-# 现在想做什么？
-current_type = os.environ.get('SKYLAND_TYPE')
 
 http_local = threading.local()
 header = {
@@ -30,7 +28,6 @@ header_login = {
     'User-Agent': 'Mozilla/5.0 (Linux; Android 12; SM-A5560 Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/101.0.4951.61 Safari/537.36; SKLand/1.52.1',
     'Accept-Encoding': 'gzip',
     'Connection': 'close',
-    'dId': get_d_id(),
     'X-Requested-With': 'com.hypergryph.skland'
 }
 
@@ -39,9 +36,25 @@ header_login = {
 header_for_sign = {
     'platform': '3',
     'timestamp': '',
-    'dId': header_login['dId'],
+    'dId': '',
     'vName': '1.0.0'
 }
+
+_device_lock = threading.Lock()
+
+
+def ensure_device_id():
+    """首次需要登录/签名时才获取设备 dId；导入模块不发起网络请求。"""
+    if header_for_sign.get('dId'):
+        return header_for_sign['dId']
+    with _device_lock:
+        if not header_for_sign.get('dId'):
+            d_id = get_d_id()
+            if not d_id:
+                raise RuntimeError('获取设备 dId 失败，请稍后重试')
+            header_login['dId'] = d_id
+            header_for_sign['dId'] = d_id
+    return header_for_sign['dId']
 
 # 签到url
 sign_url_mapping = {
@@ -78,6 +91,7 @@ def generate_signature(path, body_or_query):
     # 总是说请勿修改设备时间，怕不是yj你的服务器有问题吧，所以这里特地-2
     t = str(int(time.time()) - 2)
     token = http_local.token.encode('utf-8')
+    ensure_device_id()
     header_ca = json.loads(json.dumps(header_for_sign))
     header_ca['timestamp'] = t
     header_ca_str = json.dumps(header_ca, separators=(',', ':'))
@@ -101,12 +115,13 @@ def get_sign_header(url: str, method, body, h):
 
 
 def login_by_code():
+    ensure_device_id()
     phone = input('请输入手机号码：')
-    resp = requests.post(login_code_url, json={'phone': phone, 'type': 2}, headers=header_login).json()
+    resp = http_client.post(login_code_url, json={'phone': phone, 'type': 2}, headers=header_login).json()
     if resp.get("status") != 0:
         raise Exception(f"发送手机验证码出现错误：{resp['msg']}")
     code = input("请输入手机验证码：")
-    r = requests.post(token_phone_code_url, json={"phone": phone, "code": code}, headers=header_login).json()
+    r = http_client.post(token_phone_code_url, json={"phone": phone, "code": code}, headers=header_login).json()
     return get_token(r)
 
 
@@ -125,9 +140,10 @@ def parse_user_token(t):
 
 
 def login_by_password():
+    ensure_device_id()
     phone = input('请输入手机号码：')
     password = getpass('请输入密码(不会显示在屏幕上面)：')
-    r = requests.post(token_password_url, json={"phone": phone, "password": password}, headers=header_login).json()
+    r = http_client.post(token_password_url, json={"phone": phone, "password": password}, headers=header_login).json()
     return get_token(r)
 
 
@@ -143,7 +159,8 @@ def get_token(resp):
 
 
 def get_grant_code(token):
-    response = requests.post(grant_code_url, json={
+    ensure_device_id()
+    response = http_client.post(grant_code_url, json={
         'appCode': app_code,
         'token': token,
         'type': 0
@@ -157,7 +174,8 @@ def get_grant_code(token):
 
 
 def get_cred(grant):
-    resp = requests.post(cred_code_url, json={
+    ensure_device_id()
+    resp = http_client.post(cred_code_url, json={
         'code': grant,
         'kind': 1
     }, headers=header_login).json()
@@ -168,7 +186,7 @@ def get_cred(grant):
 
 def refresh_token():
     headers = get_sign_header(refresh_token_url, 'get', None, http_local.header)
-    resp = requests.get(refresh_token_url, headers=headers).json()
+    resp = http_client.get(refresh_token_url, headers=headers).json()
     if resp.get('code') != 0:
         raise Exception(f'刷新token失败:{resp["message"]}')
     http_local.token = resp['data']['token']
@@ -176,15 +194,14 @@ def refresh_token():
 
 def get_binding_list():
     v = []
-    resp = requests.get(binding_url, headers=get_sign_header(binding_url, 'get', None, http_local.header)).json()
+    resp = http_client.get(binding_url, headers=get_sign_header(binding_url, 'get', None, http_local.header)).json()
 
     if resp['code'] != 0:
         logging.error(f"请求角色列表出现问题：{resp['message']}")
         if resp.get('message') == '用户未登录':
             logging.error(f'用户登录可能失效了，请重新运行此程序！')
-            # Actions 下没有该文件；本地下也避免凭据文件被误删
-            if os.path.isfile(token_save_name):
-                os.remove(token_save_name)
+            # 核心不删除任何凭据文件，由入口层提示用户重新登录/更新 Token
+            http_local.login_expired = True
             return []
     for i in resp['data']['list']:
         # 也许有些游戏没有签到功能？
@@ -215,7 +232,7 @@ def sign_for_arknights(data: dict):
     }
     url = sign_url_mapping['arknights']
     headers = get_sign_header(url, 'post', body, http_local.header)
-    resp = requests.post(url, headers=headers, json=body).json()
+    resp = http_client.post(url, headers=headers, json=body).json()
     game_name = data.get('gameName')
     channel = data.get("channelName")
     nickname = data.get('nickName') or ''
@@ -279,7 +296,7 @@ def do_sign_for_endfield(role: dict):
         'referer': 'https://game.skland.com/',
         'origin': 'https://game.skland.com/'
     })
-    return requests.post(url, headers=headers)
+    return http_client.post(url, headers=headers)
 
 
 def do_sign(cred_resp):
@@ -329,19 +346,50 @@ def read(path):
     return v
 
 
-def read_from_env():
+def _tokens_from_env():
+    raw = os.environ.get('TOKEN')
+    if not raw or not raw.strip():
+        return []
     v = []
-    token_list = token_env.split(',')
-    for i in token_list:
+    for i in raw.split(','):
         i = i.strip()
-        if i and i not in v:
-            v.append(parse_user_token(i))
+        if i:
+            token = parse_user_token(i)
+            if token and token not in v:
+                v.append(token)
     logging.info(f'从环境变量中读取到{len(v)}个token...')
     return v
 
 
+def read_from_env():
+    """从环境变量 TOKEN（英文逗号分隔）读取账号 token。"""
+    return _tokens_from_env()
+
+
+def resolve_tokens(allow_interactive=False):
+    """非交互地解析本次运行要使用的 token：环境变量优先，其次 TOKEN.txt。
+
+    仅当 allow_interactive=True 且两者都没有时，才进入旧的命令行交互登录。
+    该函数不在导入期调用，不主动发起网络请求。
+    """
+    tokens = _tokens_from_env()
+    if tokens:
+        return tokens
+    tokens = read(token_save_name)
+    if tokens:
+        return tokens
+    if allow_interactive:
+        token = input_for_token()
+        if token:
+            save(token)
+            return [token]
+    return []
+
+
 def init_token():
-    if token_env:
+    """兼容旧 CLI 流程；内部调用时才读取 SKYLAND_TYPE 环境变量。"""
+    current_type = os.environ.get('SKYLAND_TYPE')
+    if (os.environ.get('TOKEN') or '').strip():
         logging.info('使用环境变量里面的token')
         # 对于github action,不需要存储token,因为token在环境变量里
         return read_from_env()
@@ -369,26 +417,89 @@ def input_for_token():
     elif mode == '3':
         token = login_by_token()
     else:
-        exit(-1)
+        raise ValueError(f'无效的登录方式选择：{mode!r}')
     return token
 
 
-def start():
-    token = init_token()
+def run_tokens(tokens, community_config=None, event_sink=None, should_stop=None):
+    """对给定 token 列表执行签到 + 社区任务，返回 (success, all_logs)。
+
+    不读取交互输入、不删除任何凭据文件、不调用 exit()；
+    Actions（main.py）与桌面端共用该入口。
+    event_sink / should_stop 为桌面端可选能力，默认 None 时行为与旧版一致。
+    """
     success = True
     all_logs = []  # 汇总所有账号/角色的输出
-    for i in token:
+
+    def _emit(kind, **payload):
+        if event_sink is None:
+            return
         try:
-            cred_resp = get_cred_by_token(i)
+            event_sink(kind, payload)
+        except Exception:
+            pass
+
+    def _failure_message(lines, sign_success, community_success, community_lines):
+        if sign_success and community_success:
+            return ''
+        candidates = []
+        if not sign_success:
+            candidates.extend(lines)
+        if not community_success:
+            candidates.extend(community_lines)
+        for line in candidates:
+            text = str(line)
+            if any(key in text for key in ('失败', '异常', '错误', '未登录', '失效')):
+                return text[:300]
+        return '存在失败项，请查看日志'
+
+    parsed_tokens = []
+    for raw in tokens or []:
+        token = parse_user_token(raw)
+        if token and token not in parsed_tokens:
+            parsed_tokens.append(token)
+
+    if not parsed_tokens:
+        err = '未找到可用的账号 Token，未执行签到'
+        logging.error(err)
+        return False, [err]
+
+    total = len(parsed_tokens)
+    for index, token in enumerate(parsed_tokens):
+        if should_stop is not None:
+            try:
+                stop_now = bool(should_stop())
+            except Exception:
+                stop_now = False
+            if stop_now:
+                success = False
+                message = '已按用户请求停止后续账号'
+                logging.info(message)
+                for remain in range(index, total):
+                    _emit('stage', index=remain, stage='stopped', message=message)
+                    _emit('account_done', index=remain, status='skipped', message=message)
+                break
+        _emit('account_start', index=index)
+        _emit('stage', index=index, stage='login', message='正在校验账号并登录')
+        account_ok = True
+        account_message = ''
+        logs_out = []
+        community_logs = []
+        community_ok = True
+        try:
+            cred_resp = get_cred_by_token(token)
+            _emit('stage', index=index, stage='sign', message='正在执行游戏签到')
             sign_success, logs_out = do_sign(cred_resp)
             all_logs.extend(logs_out)
             if not sign_success:
                 success = False
+                account_ok = False
 
-            # 社区任务（《明日方舟：终末地》版区检票 + 浏览/点赞/分享）
+            # 社区任务（《明日方舟：终末地》版区检票 + 浏览/点赞/分享/评论）
+            _emit('stage', index=index, stage='community', message='正在执行社区任务')
             try:
                 import community
-                community_ok, community_logs = community.run(cred_resp)
+                community_ok, community_logs = community.run(cred_resp, config=community_config)
             except Exception as ex:
                 community_ok = False
                 community_logs = [f'[社区任务]执行异常：{ex}']
@@ -398,13 +509,28 @@ def start():
             all_logs.extend(community_logs)
             if not community_ok:
                 success = False
+                account_ok = False
+            account_message = _failure_message(logs_out, sign_success, community_ok, community_logs)
         except Exception as ex:
             err = f'签到失败，原因：{str(ex)}'
             logging.error(err, exc_info=ex)
             all_logs.append(err)
             success = False
+            account_ok = False
+            account_message = err[:300]
+        _emit('account_done', index=index,
+              status='success' if account_ok else 'failed',
+              message=account_message)
     if success:
         logging.info("签到完成！")
     else:
         logging.warning("签到结束，但存在失败项，请查看上方日志或推送内容")
     return success, all_logs
+
+
+def start():
+    """兼容旧入口：读取/交互获取 token 后执行签到（不用于桌面端）。"""
+    token = init_token()
+    if not token:
+        return True, []
+    return run_tokens(token)

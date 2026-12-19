@@ -6,7 +6,7 @@ import json
 import time
 import uuid
 
-import requests
+import http_client
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.ciphers.algorithms import AES
@@ -300,7 +300,7 @@ def get_d_id():
 
     des_result = _AES(GZIP(_DES(des_target)), priId.encode('utf-8'))
 
-    response = requests.post(devices_info_url, json={
+    response = http_client.post(devices_info_url, json={
         'appId': 'default',
         'compress': 2,
         'data': des_result,
