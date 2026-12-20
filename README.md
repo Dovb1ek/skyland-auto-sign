@@ -1,5 +1,7 @@
 # skyland-auto-sign
 
+[![更新记录](https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E8%AE%B0%E5%BD%95-%E6%9F%A5%E7%9C%8B%E5%85%A8%E9%83%A8%E6%9B%B4%E6%96%B0-0d7a70?style=flat-square&logo=github&logoColor=white)](https://dovb1ek.github.io/skyland-auto-sign/)
+
 ## 它能做什么
 
 这是一个放在 GitHub 上自动运行的森空岛小助手。第一次按下面的步骤设置好后，不需要一直开着电脑，它会每天自动帮你：
