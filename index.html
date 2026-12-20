@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skyland-auto-sign · 使用说明</title>
+<meta name="description" content="skyland-auto-sign 使用说明与更新记录：顶部切换按钮可在两份文档之间快速切换。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230d7a70'/%3E%3Cpath d='M9 16.5l4.2 4.2L23 10.8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f6f8fa;
+  --bg-elev:#ffffff;
+  --header-bg:rgba(255,255,255,.82);
+  --text:#1f2328;
+  --muted:#59636e;
+  --border:#d1d9e0;
+  --border-soft:#e5e9ee;
+  --accent:#0d7a70;
+  --accent-2:#0e9f93;
+  --accent-soft:rgba(13,122,112,.09);
+  --code-bg:#eff2f5;
+  --quote-bg:rgba(13,122,112,.06);
+  --th-bg:#f0f3f6;
+  --tr-alt:#f8fafc;
+  --seg-bg:#eaeef2;
+  --thumb-a:#0d7a70;
+  --thumb-b:#129c8f;
+  --shadow:0 4px 18px rgba(31,35,40,.06);
+  --header-offset:78px;
+  --content-w:900px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d1117;
+    --bg-elev:#161b22;
+    --header-bg:rgba(13,17,23,.82);
+    --text:#e6edf3;
+    --muted:#9198a1;
+    --border:#30363d;
+    --border-soft:#21262d;
+    --accent:#3dd6c6;
+    --accent-2:#2bb3a5;
+    --accent-soft:rgba(61,214,198,.12);
+    --code-bg:#1b212a;
+    --quote-bg:rgba(61,214,198,.08);
+    --th-bg:#1b212a;
+    --tr-alt:#12171e;
+    --seg-bg:#21262d;
+    --shadow:0 4px 20px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+[hidden]{display:none !important}
+a{color:var(--accent)}
+
+/* ---------- Header ---------- */
+.site-header{
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:var(--header-bg);
+  -webkit-backdrop-filter:saturate(180%) blur(14px);
+  backdrop-filter:saturate(180%) blur(14px);
+  border-bottom:1px solid var(--border);
+}
+.header-inner{
+  position:relative;
+  max-width:1080px;
+  margin:0 auto;
+  padding:12px 24px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.brand{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  color:var(--text);
+  text-decoration:none;
+  min-width:0;
+}
+.brand svg{flex:none}
+.brand-text{display:flex; flex-direction:column; line-height:1.2; min-width:0}
+.brand-name{font-weight:700; font-size:15.5px; letter-spacing:-.01em; white-space:nowrap}
+.brand-sub{font-size:11.5px; color:var(--muted); letter-spacing:.04em; white-space:nowrap}
+.tabs{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  padding:4px;
+  margin:0 auto;
+  background:var(--seg-bg);
+  border:1px solid var(--border);
+  border-radius:999px;
+  flex:none;
+}
+.tab-thumb{
+  position:absolute;
+  top:4px;
+  bottom:4px;
+  left:0;
+  width:0;
+  border-radius:999px;
+  background:linear-gradient(135deg,var(--thumb-a),var(--thumb-b));
+  box-shadow:0 2px 8px rgba(13,122,112,.35);
+  transition:transform .28s cubic-bezier(.4,0,.2,1), width .28s cubic-bezier(.4,0,.2,1);
+  will-change:transform,width;
+}
+.tab{
+  position:relative;
+  z-index:1;
+  appearance:none;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  font:inherit;
+  font-size:14px;
+  font-weight:600;
+  line-height:1;
+  padding:9px 20px;
+  border-radius:999px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:color .2s ease;
+}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{color:#fff}
+.tab:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.source-link{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  flex:none;
+  color:var(--muted);
+  text-decoration:none;
+  font-size:13.5px;
+  font-weight:600;
+  padding:7px 11px;
+  border-radius:9px;
+  transition:background .18s ease, color .18s ease;
+}
+.source-link:hover{color:var(--text); background:var(--accent-soft)}
+.source-short{display:none}
+.scrollbar{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:-1px;
+  height:2px;
+  pointer-events:none;
+}
+.scrollbar i{
+  display:block;
+  height:100%;
+  width:100%;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  transform:scaleX(0);
+  transform-origin:left center;
+  opacity:0;
+  transition:opacity .25s ease;
+}
+.scrollbar i.on{opacity:1}
+
+/* ---------- Layout ---------- */
+.container{
+  max-width:var(--content-w);
+  margin:0 auto;
+  padding:34px 24px 88px;
+  min-height:60vh;
+}
+.state{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  padding:90px 16px;
+  color:var(--muted);
+  text-align:center;
+}
+.state p{margin:0}
+.spinner{
+  width:26px;
+  height:26px;
+  border-radius:50%;
+  border:3px solid var(--border);
+  border-top-color:var(--accent);
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-box{
+  max-width:520px;
+  padding:22px 24px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:var(--bg-elev);
+  box-shadow:var(--shadow);
+}
+.error-box h2{margin:0 0 6px; font-size:17px; color:var(--text)}
+.error-box p{margin:0 0 10px; font-size:14.5px}
+.error-box .error-links{display:flex; gap:16px; justify-content:center; font-size:14px}
+.panel{animation:panelIn .3s ease}
+@keyframes panelIn{
+  from{opacity:0; transform:translateY(8px)}
+  to{opacity:1; transform:none}
+}
+.site-footer{
+  margin-top:56px;
+  padding-top:18px;
+  border-top:1px solid var(--border-soft);
+  color:var(--muted);
+  font-size:12.5px;
+  text-align:center;
+  line-height:1.8;
+}
+
+/* ---------- Markdown ---------- */
+.markdown-body{word-wrap:break-word; overflow-wrap:anywhere}
+.markdown-body > :first-child{margin-top:0}
+.markdown-body > :last-child{margin-bottom:0}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4{
+  line-height:1.35;
+  letter-spacing:-.015em;
+  scroll-margin-top:calc(var(--header-offset) + 16px);
+}
+.markdown-body h1{
+  font-size:2rem;
+  font-weight:750;
+  margin:0 0 .55em;
+  padding-bottom:.42em;
+  border-bottom:1px solid var(--border);
+}
+.markdown-body h2{
+  font-size:1.42rem;
+  font-weight:700;
+  margin:2em 0 .75em;
+  padding-bottom:.34em;
+  border-bottom:1px solid var(--border-soft);
+}
+.markdown-body h3{
+  font-size:1.13rem;
+  font-weight:700;
+  margin:1.7em 0 .6em;
+}
+.markdown-body h4{
+  font-size:1rem;
+  font-weight:700;
+  margin:1.4em 0 .5em;
+}
+.markdown-body p{margin:.9em 0}
+.markdown-body a{
+  color:var(--accent);
+  text-decoration:none;
+  border-bottom:1px solid transparent;
+  transition:border-color .15s ease;
+}
+.markdown-body a:hover{border-bottom-color:currentColor}
+.markdown-body strong{font-weight:680}
+.markdown-body ul,
+.markdown-body ol{padding-left:1.55em; margin:.85em 0}
+.markdown-body li{margin:.38em 0}
+.markdown-body li > p{margin:.45em 0}
+.markdown-body li::marker{color:var(--muted)}
+.markdown-body hr{
+  height:1px;
+  border:0;
+  background:var(--border);
+  margin:2.2em 0;
+}
+.markdown-body blockquote{
+  margin:1.25em 0;
+  padding:.72em 1.1em;
+  border-left:4px solid var(--accent);
+  background:var(--quote-bg);
+  border-radius:0 10px 10px 0;
+  color:var(--muted);
+}
+.markdown-body blockquote > :first-child{margin-top:0}
+.markdown-body blockquote > :last-child{margin-bottom:0}
+.markdown-body code{
+  font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  font-size:.88em;
+  background:var(--code-bg);
+  border:1px solid var(--border-soft);
+  border-radius:6px;
+  padding:.12em .38em;
+}
+.markdown-body pre{
+  margin:1.25em 0;
+  padding:14px 16px;
+  background:var(--code-bg);
+  border:1px solid var(--border);
+  border-radius:11px;
+  overflow-x:auto;
+  line-height:1.6;
+  font-size:13.5px;
+  -webkit-overflow-scrolling:touch;
+}
+.markdown-body pre code{
+  background:transparent;
+  border:0;
+  padding:0;
+  border-radius:0;
+  font-size:inherit;
+  white-space:pre;
+}
+.table-wrap{
+  margin:1.3em 0;
+  overflow-x:auto;
+  border:1px solid var(--border);
+  border-radius:11px;
+  background:var(--bg-elev);
+  -webkit-overflow-scrolling:touch;
+}
+.markdown-body table{
+  border-collapse:collapse;
+  width:100%;
+  margin:0;
+  font-size:.93em;
+  line-height:1.6;
+}
+.markdown-body th{
+  background:var(--th-bg);
+  font-weight:680;
+  text-align:left;
+  padding:9px 14px;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.markdown-body td{
+  padding:9px 14px;
+  vertical-align:top;
+}
+.markdown-body tbody tr:nth-child(even) td{background:var(--tr-alt)}
+.markdown-body tbody tr + tr td{border-top:1px solid var(--border-soft)}
+.markdown-body img{
+  display:inline-block;
+  max-width:100%;
+  height:auto;
+  margin:.55em 0;
+  border-radius:11px;
+  border:1px solid var(--border);
+  box-shadow:var(--shadow);
+  background:var(--bg-elev);
+}
+.markdown-body p:has(img){margin:.9em 0}
+.markdown-body .mermaid{
+  margin:1.35em 0;
+  padding:18px 14px;
+  background:var(--bg-elev);
+  border:1px solid var(--border);
+  border-radius:12px;
+  text-align:center;
+  overflow-x:auto;
+  box-shadow:var(--shadow);
+}
+.markdown-body .mermaid svg{max-width:100%; height:auto}
+.mermaid-fallback{
+  margin:.4em 0 1.2em;
+  padding:8px 12px;
+  font-size:13px;
+  color:var(--muted);
+  background:var(--accent-soft);
+  border-radius:8px;
+}
+mark.flash{
+  background:transparent;
+  color:inherit;
+  animation:flashBg 1.6s ease;
+  border-radius:4px;
+}
+@keyframes flashBg{
+  0%{background:rgba(14,159,147,.32)}
+  100%{background:transparent}
+}
+
+/* ---------- Back to top ---------- */
+.to-top{
+  position:fixed;
+  right:22px;
+  bottom:24px;
+  z-index:40;
+  width:42px;
+  height:42px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  appearance:none;
+  border:1px solid var(--border);
+  border-radius:50%;
+  background:var(--bg-elev);
+  color:var(--text);
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:var(--shadow);
+  opacity:0;
+  transform:translateY(8px);
+  pointer-events:none;
+  transition:opacity .2s ease, transform .2s ease, background .2s ease;
+}
+.to-top.show{opacity:1; transform:none; pointer-events:auto}
+.to-top:hover{background:var(--accent-soft)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:720px){
+  :root{--header-offset:120px}
+  .header-inner{
+    flex-wrap:wrap;
+    padding:10px 16px 12px;
+    row-gap:8px;
+    gap:10px;
+  }
+  .brand-sub{display:none}
+  .source-link{margin-left:auto; padding:6px 8px}
+  .source-full{display:none}
+  .source-short{display:inline}
+  .tabs{
+    order:3;
+    width:100%;
+    margin:0;
+    display:flex;
+  }
+  .tab{flex:1; padding:9px 10px; text-align:center}
+  .container{padding:24px 17px 76px}
+  .markdown-body h1{font-size:1.65rem}
+  .markdown-body h2{font-size:1.26rem}
+  .markdown-body h3{font-size:1.08rem}
+  .markdown-body table{font-size:.88em}
+  .markdown-body th,
+  .markdown-body td{padding:8px 10px}
+  .to-top{right:14px; bottom:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+    scroll-behavior:auto !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#readme" aria-label="skyland-auto-sign 文档首页">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="brand-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#12a196"/>
+            <stop offset="1" stop-color="#0b6e67"/>
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="9" fill="url(#brand-g)"/>
+        <path d="M9 16.5l4.2 4.2L23 10.8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">skyland-auto-sign</span>
+        <span class="brand-sub">森空岛自动签到 · 文档站</span>
+      </span>
+    </a>
+
+    <nav class="tabs" role="tablist" aria-label="文档切换">
+      <span class="tab-thumb" aria-hidden="true"></span>
+      <button class="tab" type="button" role="tab" id="tab-readme" data-tab="readme"
+              aria-controls="panel-readme" aria-selected="true" tabindex="0">使用说明</button>
+      <button class="tab" type="button" role="tab" id="tab-changelog" data-tab="changelog"
+              aria-controls="panel-changelog" aria-selected="false" tabindex="-1">更新记录</button>
+    </nav>
+
+    <a class="source-link" href="https://github.com/Dovb1ek/skyland-auto-sign" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看仓库">
+      <span class="source-full">GitHub 仓库</span><span class="source-short">源码</span><span aria-hidden="true">&nbsp;↗</span>
+    </a>
+  </div>
+  <div class="scrollbar" aria-hidden="true"><i id="scrollbar-fill"></i></div>
+</header>
+
+<main class="container">
+  <div id="loading" class="state" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>正在加载文档…</p>
+  </div>
+
+  <div id="load-error" class="state" hidden>
+    <div class="error-box">
+      <h2>文档加载失败</h2>
+      <p id="load-error-msg">无法读取仓库中的 Markdown 文件，请稍后重试。</p>
+      <div class="error-links">
+        <a href="README.md">打开 README.md</a>
+        <a href="CHANGELOG.md">打开 CHANGELOG.md</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel markdown-body" id="panel-readme" role="tabpanel" aria-labelledby="tab-readme" hidden></section>
+  <section class="panel markdown-body" id="panel-changelog" role="tabpanel" aria-labelledby="tab-changelog" hidden></section>
+
+  <footer class="site-footer">
+    文档内容直接读取仓库根目录的 README.md 与 CHANGELOG.md，页面仅负责排版与切换 · 托管于 GitHub Pages
+  </footer>
+</main>
+
+<button class="to-top" id="to-top" type="button" aria-label="回到顶部" hidden>
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="assets/site/marked.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var DOCS = {
+    readme: {
+      file: 'README.md',
+      title: 'skyland-auto-sign · 使用说明',
+      panel: document.getElementById('panel-readme')
+    },
+    changelog: {
+      file: 'CHANGELOG.md',
+      title: 'skyland-auto-sign · 更新记录',
+      panel: document.getElementById('panel-changelog')
+    }
+  };
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var tabsBox = document.querySelector('.tabs');
+  var thumb = document.querySelector('.tab-thumb');
+  var loadingEl = document.getElementById('loading');
+  var errorEl = document.getElementById('load-error');
+  var errorMsgEl = document.getElementById('load-error-msg');
+  var toTopBtn = document.getElementById('to-top');
+  var scrollbarFill = document.getElementById('scrollbar-fill');
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var current = 'readme';
+  var loaded = { readme: false, changelog: false };
+  var failed = { readme: false, changelog: false };
+  var thumbReady = false;
+
+  /* ---------- 工具函数 ---------- */
+
+  // 与 GitHub 标题锚点规则保持一致：小写，去掉标点，空格转连字符
+  function slugify(text) {
+    var s = (text || '').trim().toLowerCase();
+    s = s.replace(/[^\w\u4e00-\u9fff\- ]/g, '');
+    return s.replace(/ /g, '-');
+  }
+
+  function positionThumb() {
+    if (!thumb) return;
+    var btn = tabs.filter(function (b) { return b.dataset.tab === current; })[0];
+    if (!btn) return;
+    var width = btn.offsetWidth;
+    if (!width) return;
+    thumb.style.width = width + 'px';
+    thumb.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+    if (!thumbReady) {
+      thumbReady = true;
+      thumb.style.transition = 'none';
+      requestAnimationFrame(function () { thumb.style.transition = ''; });
+    }
+  }
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  /* ---------- 渲染 ---------- */
+
+  function renderMarkdown(md, panel) {
+    var html = window.marked ? window.marked.parse(md) : '';
+    if (!html && md) {
+      // marked 未加载时退化为纯文本，保证内容仍可阅读
+      panel.textContent = md;
+      return;
+    }
+    panel.innerHTML = html;
+
+    // 标题：清掉旧 id，按 GitHub 规则重新生成并保证唯一
+    var seen = {};
+    Array.prototype.forEach.call(panel.querySelectorAll('h1,h2,h3,h4,h5,h6'), function (h) {
+      h.removeAttribute('id');
+      var base = slugify(h.textContent) || 'section';
+      var id = base;
+      var n = 1;
+      while (Object.prototype.hasOwnProperty.call(seen, id)) {
+        id = base + '-' + n;
+        n += 1;
+      }
+      seen[id] = true;
+      h.id = id;
+    });
+
+    // 表格包一层横向滚动容器
+    Array.prototype.forEach.call(panel.querySelectorAll('table'), function (t) {
+      if (t.parentElement && t.parentElement.classList.contains('table-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      t.parentNode.insertBefore(wrap, t);
+      wrap.appendChild(t);
+    });
+
+    // 图片懒加载 + 文档互链改为页内切换
+    Array.prototype.forEach.call(panel.querySelectorAll('img'), function (img) {
+      img.loading = 'lazy';
+      img.decoding = 'async';
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('a[href]'), function (a) {
+      var href = a.getAttribute('href') || '';
+      if (href === 'README.md' || href === './README.md') {
+        a.setAttribute('href', '#readme');
+        a.setAttribute('data-doc', 'readme');
+      } else if (href === 'CHANGELOG.md' || href === './CHANGELOG.md') {
+        a.setAttribute('href', '#changelog');
+        a.setAttribute('data-doc', 'changelog');
+      } else if (/^https?:\/\//i.test(href)) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+    });
+  }
+
+  /* ---------- 流程图（按需加载 mermaid） ---------- */
+
+  var mermaidPromise = null;
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { s.remove(); reject(new Error('failed to load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureMermaid() {
+    if (window.mermaid) return Promise.resolve(window.mermaid);
+    if (mermaidPromise) return mermaidPromise;
+    var cdnList = [
+      'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js',
+      'https://unpkg.com/mermaid@10.9.1/dist/mermaid.min.js'
+    ];
+    mermaidPromise = cdnList.reduce(function (chain, url) {
+      return chain.catch(function () { return loadScript(url); });
+    }, Promise.reject(new Error('init'))).then(function () {
+      if (!window.mermaid) throw new Error('mermaid unavailable');
+      window.mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+        fontFamily: 'inherit'
+      });
+      return window.mermaid;
+    });
+    return mermaidPromise;
+  }
+
+  function renderMermaid(panel) {
+    var blocks = Array.prototype.slice.call(panel.querySelectorAll('pre > code.language-mermaid'));
+    if (!blocks.length) return;
+    var items = blocks.map(function (code) {
+      var pre = code.parentNode;
+      var holder = document.createElement('div');
+      holder.className = 'mermaid';
+      holder.textContent = code.textContent;
+      pre.parentNode.insertBefore(holder, pre);
+      pre.parentNode.removeChild(pre);
+      return { holder: holder, pre: pre };
+    });
+
+    ensureMermaid().then(function (mermaid) {
+      return mermaid.run({ nodes: items.map(function (it) { return it.holder; }) });
+    }).catch(function () {
+      // 加载或渲染失败：恢复原始代码块，并提示原因
+      var firstPre = null;
+      items.forEach(function (it) {
+        if (it.holder.parentNode) {
+          it.holder.parentNode.insertBefore(it.pre, it.holder);
+          it.holder.parentNode.removeChild(it.holder);
+        }
+        if (!firstPre) firstPre = it.pre;
+      });
+      if (firstPre && firstPre.parentNode) {
+        var hint = document.createElement('p');
+        hint.className = 'mermaid-fallback';
+        hint.textContent = '流程图组件未能加载，以上为原始流程图代码；刷新页面或检查网络后可重试。';
+        firstPre.parentNode.insertBefore(hint, firstPre);
+      }
+    });
+  }
+
+  /* ---------- 标签页切换 ---------- */
+
+  function markError(key, message) {
+    failed[key] = true;
+    loaded[key] = true;
+    var panel = DOCS[key].panel;
+    panel.innerHTML =
+      '<div class="state"><div class="error-box"><h2>' +
+      (key === 'readme' ? '使用说明' : '更新记录') +
+      '加载失败</h2><p>' + message + '</p><div class="error-links"><a href="' +
+      DOCS[key].file + '">直接打开 ' + DOCS[key].file + '</a></div></div></div>';
+    panel.hidden = true;
+  }
+
+  function setTab(key, opts) {
+    opts = opts || {};
+    if (!DOCS[key] || !loaded[key]) return;
+    current = key;
+
+    tabs.forEach(function (btn) {
+      var on = btn.dataset.tab === key;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+    });
+
+    Object.keys(DOCS).forEach(function (k) {
+      DOCS[k].panel.hidden = (k !== key);
+    });
+
+    document.title = DOCS[key].title;
+
+    if (opts.updateHash !== false) {
+      var target = '#' + key;
+      if (window.location.hash !== target) {
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', target);
+        } else {
+          window.location.hash = key;
+        }
+      }
+    }
+
+    positionThumb();
+    if (!opts.keepScroll) scrollToTop();
+    updateScrollUi();
+  }
+
+  function jumpToAnchor(rawId, panel) {
+    var id;
+    try { id = decodeURIComponent(rawId); } catch (e) { id = rawId; }
+    if (!id) return false;
+    var root = panel || DOCS[current].panel;
+    var target = root.querySelector('[id="' + id.replace(/"/g, '\\"') + '"]');
+    if (!target) return false;
+    var top = target.getBoundingClientRect().top + window.pageYOffset -
+      (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-offset')) || 78) - 16;
+    window.scrollTo({ top: Math.max(top, 0), behavior: reduceMotion ? 'auto' : 'smooth' });
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+    return true;
+  }
+
+  /* ---------- 事件绑定 ---------- */
+
+  tabsBox.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.tab') : null;
+    if (!btn || !tabsBox.contains(btn)) return;
+    setTab(btn.dataset.tab);
+  });
+
+  tabsBox.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    var enabled = tabs.filter(function (b) { return loaded[b.dataset.tab]; });
+    if (enabled.length < 2) return;
+    var idx = enabled.map(function (b) { return b.dataset.tab; }).indexOf(current);
+    var next = idx;
+    if (e.key === 'ArrowRight') next = (idx + 1) % enabled.length;
+    if (e.key === 'ArrowLeft') next = (idx - 1 + enabled.length) % enabled.length;
+    if (e.key === 'Home') next = 0;
+    if (e.key === 'End') next = enabled.length - 1;
+    setTab(enabled[next].dataset.tab);
+    enabled[next].focus();
+  });
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a') : null;
+    if (!a) return;
+    var raw = a.getAttribute('href') || '';
+    if (raw === '#readme' || raw === '#changelog') {
+      e.preventDefault();
+      var key = raw.slice(1);
+      setTab(key);
+      if (window.history && window.history.replaceState && window.location.hash !== raw) {
+        window.history.replaceState(null, '', raw);
+      }
+      return;
+    }
+    if (raw.charAt(0) === '#') {
+      e.preventDefault();
+      jumpToAnchor(raw.slice(1));
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    var key = window.location.hash.replace(/^#/, '');
+    if ((key === 'readme' || key === 'changelog') && key !== current && loaded[key]) {
+      setTab(key, { updateHash: false });
+    }
+  });
+
+  var ticking = false;
+  function updateScrollUi() {
+    var doc = document.documentElement;
+    var scrollTop = window.pageYOffset || doc.scrollTop || 0;
+    var max = doc.scrollHeight - window.innerHeight;
+    var ratio = max > 0 ? Math.min(Math.max(scrollTop / max, 0), 1) : 0;
+    scrollbarFill.style.transform = 'scaleX(' + ratio + ')';
+    scrollbarFill.classList.toggle('on', ratio > 0.005);
+    var show = scrollTop > 460;
+    if (show) {
+      toTopBtn.hidden = false;
+      requestAnimationFrame(function () { toTopBtn.classList.add('show'); });
+    } else {
+      toTopBtn.classList.remove('show');
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      updateScrollUi();
+    });
+  }, { passive: true });
+
+  toTopBtn.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+
+  if (window.ResizeObserver && tabsBox) {
+    new ResizeObserver(function () { positionThumb(); }).observe(tabsBox);
+  }
+  window.addEventListener('resize', positionThumb);
+
+  /* ---------- 启动：读取仓库中的两份 Markdown ---------- */
+
+  function loadDoc(key) {
+    return fetch(DOCS[key].file, { cache: 'no-cache' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    });
+  }
+
+  if (!window.marked) {
+    loadingEl.hidden = true;
+    errorEl.hidden = false;
+    errorMsgEl.textContent = '页面资源未完整加载（缺少 Markdown 渲染组件），请刷新重试。';
+    return;
+  }
+
+  var jobs = Object.keys(DOCS).map(function (key) {
+    return loadDoc(key).then(function (md) {
+      renderMarkdown(md, DOCS[key].panel);
+      loaded[key] = true;
+      renderMermaid(DOCS[key].panel);
+    }).catch(function (err) {
+      markError(key, '无法读取 ' + DOCS[key].file + '（' + (err && err.message ? err.message : '网络错误') + '）。请稍后重试，或直接打开原始文件。');
+    });
+  });
+
+  Promise.all(jobs).then(function () {
+    loadingEl.hidden = true;
+    var startKey = window.location.hash.replace(/^#/, '');
+    if (startKey !== 'changelog' && startKey !== 'readme') startKey = 'readme';
+
+    if (failed[startKey] && !failed[startKey === 'readme' ? 'changelog' : 'readme']) {
+      startKey = startKey === 'readme' ? 'changelog' : 'readme';
+    }
+    setTab(startKey, { keepScroll: true });
+    requestAnimationFrame(positionThumb);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { positionThumb(); });
+    }
+    updateScrollUi();
+  });
+})();
+</script>
+</body>
+</html>
