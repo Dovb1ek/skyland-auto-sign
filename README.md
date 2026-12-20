@@ -6,11 +6,28 @@
 
 ## 快速导航
 
+- [获取森空岛 Token（鹰角通行证）](#get-token)
 - [使用 GitHub Actions 托管](#mode3)
 - [多账号支持](#multiple_account)
 - [多端登录问题](#multiple_login)
 - [有关新版本参数验证](#sign-header)
 - [有关新版本获得Cred必传的dId参数](#dId)
+
+
+<a name="get-token"></a>
+
+## 获取森空岛 Token（鹰角通行证）
+
+> 每个要签到的账号都需要一个 Token。Token 等同于该账号的完整登录凭据，请勿发给他人，也不要提交到仓库文件；只填入自己仓库的 GitHub Secrets。
+
+1. 在电脑浏览器打开 [森空岛官网](https://www.skland.com/)，用要签到的账号登录（手机号/密码或验证码）。
+2. 登录后，在**同一浏览器**新开标签页访问：<https://web-api.skland.com/account/info/hg>。
+3. 页面会显示一段形如 `{"data":{"content":"<一长串字符>"}}` 的 JSON。复制页面上的**全部内容**（或只复制 `data.content` 的值），这就是该账号的 Token。
+4. **不要点击「退出登录」**：退出会注销鹰角网络通行证会话，刚拿到的 Token 也会失效。取完后直接关闭标签页即可。
+
+**多账号获取**：每个账号单独打开一个无痕/隐私窗口（Chrome / Edge：`Ctrl+Shift+N`），登录该账号 → 访问上面的网址 → 复制内容 → **关闭整个无痕窗口**；下一个账号再开新的无痕窗口。不要在同一普通窗口切换账号，也不要点击「退出登录」。
+
+获取后，把 Token 填入 GitHub 仓库的 `TOKEN` Secret：单账号直接粘贴；多个账号用英文逗号分隔（例如 `token1,token2`，不要换行或空格）。整段 JSON 与纯 `content` 值均可识别。
 
 
 <a name="mode3"></a>
@@ -30,7 +47,7 @@
 点击 New repository secret
 
 
- **创建名为`TOKEN`的环境变量（注意变量名全大写），并填入你的鹰角网络通行证，如果要管理多个账号，请用英文逗号分隔** 
+ **创建名为 `TOKEN` 的 Secret（注意变量名全大写），并填入[上文获取的森空岛 Token](#get-token)；如果要管理多个账号，请用英文逗号分隔** 
 
  **如果要开启 Server酱³ APP 推送的话，就创建名为 `SC3_SENDKEY` 的环境变量；如果是第一次使用 Server酱³ 的话，需要到 [Server酱³ 官网](https://sc3.ft07.com/) 注册一个账号，再在手机上下载 Server酱³ App。**
 
