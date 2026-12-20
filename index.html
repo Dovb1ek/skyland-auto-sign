@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>skyland-auto-sign · 使用说明</title>
-<meta name="description" content="skyland-auto-sign 使用说明与更新记录：顶部切换按钮可在两份文档之间快速切换。">
+<title>skyland-auto-sign · 更新记录</title>
+<meta name="description" content="skyland-auto-sign 更新记录：从原版到补丁版的全部变更说明。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230d7a70'/%3E%3Cpath d='M9 16.5l4.2 4.2L23 10.8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -23,9 +23,6 @@
   --quote-bg:rgba(13,122,112,.06);
   --th-bg:#f0f3f6;
   --tr-alt:#f8fafc;
-  --seg-bg:#eaeef2;
-  --thumb-a:#0d7a70;
-  --thumb-b:#129c8f;
   --shadow:0 4px 18px rgba(31,35,40,.06);
   --header-offset:78px;
   --content-w:900px;
@@ -46,7 +43,6 @@
     --quote-bg:rgba(61,214,198,.08);
     --th-bg:#1b212a;
     --tr-alt:#12171e;
-    --seg-bg:#21262d;
     --shadow:0 4px 20px rgba(0,0,0,.35);
   }
 }
@@ -96,54 +92,12 @@ a{color:var(--accent)}
 .brand-text{display:flex; flex-direction:column; line-height:1.2; min-width:0}
 .brand-name{font-weight:700; font-size:15.5px; letter-spacing:-.01em; white-space:nowrap}
 .brand-sub{font-size:11.5px; color:var(--muted); letter-spacing:.04em; white-space:nowrap}
-.tabs{
-  position:relative;
-  display:inline-flex;
-  align-items:center;
-  padding:4px;
-  margin:0 auto;
-  background:var(--seg-bg);
-  border:1px solid var(--border);
-  border-radius:999px;
-  flex:none;
-}
-.tab-thumb{
-  position:absolute;
-  top:4px;
-  bottom:4px;
-  left:0;
-  width:0;
-  border-radius:999px;
-  background:linear-gradient(135deg,var(--thumb-a),var(--thumb-b));
-  box-shadow:0 2px 8px rgba(13,122,112,.35);
-  transition:transform .28s cubic-bezier(.4,0,.2,1), width .28s cubic-bezier(.4,0,.2,1);
-  will-change:transform,width;
-}
-.tab{
-  position:relative;
-  z-index:1;
-  appearance:none;
-  border:0;
-  background:transparent;
-  color:var(--muted);
-  font:inherit;
-  font-size:14px;
-  font-weight:600;
-  line-height:1;
-  padding:9px 20px;
-  border-radius:999px;
-  cursor:pointer;
-  white-space:nowrap;
-  transition:color .2s ease;
-}
-.tab:hover{color:var(--text)}
-.tab[aria-selected="true"]{color:#fff}
-.tab:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .source-link{
   display:inline-flex;
   align-items:center;
   gap:2px;
   flex:none;
+  margin-left:auto;
   color:var(--muted);
   text-decoration:none;
   font-size:13.5px;
@@ -419,24 +373,14 @@ mark.flash{
 
 /* ---------- Responsive ---------- */
 @media (max-width:720px){
-  :root{--header-offset:120px}
   .header-inner{
-    flex-wrap:wrap;
     padding:10px 16px 12px;
-    row-gap:8px;
     gap:10px;
   }
   .brand-sub{display:none}
-  .source-link{margin-left:auto; padding:6px 8px}
+  .source-link{padding:6px 8px}
   .source-full{display:none}
   .source-short{display:inline}
-  .tabs{
-    order:3;
-    width:100%;
-    margin:0;
-    display:flex;
-  }
-  .tab{flex:1; padding:9px 10px; text-align:center}
   .container{padding:24px 17px 76px}
   .markdown-body h1{font-size:1.65rem}
   .markdown-body h2{font-size:1.26rem}
@@ -460,7 +404,7 @@ mark.flash{
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="brand" href="#readme" aria-label="skyland-auto-sign 文档首页">
+    <a class="brand" href="#" aria-label="skyland-auto-sign 更新记录">
       <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
         <defs>
           <linearGradient id="brand-g" x1="0" y1="0" x2="1" y2="1">
@@ -473,17 +417,9 @@ mark.flash{
       </svg>
       <span class="brand-text">
         <span class="brand-name">skyland-auto-sign</span>
-        <span class="brand-sub">森空岛自动签到 · 文档站</span>
+        <span class="brand-sub">森空岛自动签到 · 更新记录</span>
       </span>
     </a>
-
-    <nav class="tabs" role="tablist" aria-label="文档切换">
-      <span class="tab-thumb" aria-hidden="true"></span>
-      <button class="tab" type="button" role="tab" id="tab-readme" data-tab="readme"
-              aria-controls="panel-readme" aria-selected="true" tabindex="0">使用说明</button>
-      <button class="tab" type="button" role="tab" id="tab-changelog" data-tab="changelog"
-              aria-controls="panel-changelog" aria-selected="false" tabindex="-1">更新记录</button>
-    </nav>
 
     <a class="source-link" href="https://github.com/Dovb1ek/skyland-auto-sign" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看仓库">
       <span class="source-full">GitHub 仓库</span><span class="source-short">源码</span><span aria-hidden="true">&nbsp;↗</span>
@@ -495,25 +431,23 @@ mark.flash{
 <main class="container">
   <div id="loading" class="state" role="status" aria-live="polite">
     <span class="spinner" aria-hidden="true"></span>
-    <p>正在加载文档…</p>
+    <p>正在加载更新记录…</p>
   </div>
 
   <div id="load-error" class="state" hidden>
     <div class="error-box">
-      <h2>文档加载失败</h2>
-      <p id="load-error-msg">无法读取仓库中的 Markdown 文件，请稍后重试。</p>
+      <h2>更新记录加载失败</h2>
+      <p id="load-error-msg">无法读取仓库中的 CHANGELOG.md，请稍后重试。</p>
       <div class="error-links">
-        <a href="README.md">打开 README.md</a>
-        <a href="CHANGELOG.md">打开 CHANGELOG.md</a>
+        <a href="CHANGELOG.md">直接打开 CHANGELOG.md</a>
       </div>
     </div>
   </div>
 
-  <section class="panel markdown-body" id="panel-readme" role="tabpanel" aria-labelledby="tab-readme" hidden></section>
-  <section class="panel markdown-body" id="panel-changelog" role="tabpanel" aria-labelledby="tab-changelog" hidden></section>
+  <section class="panel markdown-body" id="panel-changelog" hidden></section>
 
   <footer class="site-footer">
-    文档内容直接读取仓库根目录的 README.md 与 CHANGELOG.md，页面仅负责排版与切换 · 托管于 GitHub Pages
+    本页内容直接读取仓库根目录的 CHANGELOG.md，仅展示更新记录 · 托管于 GitHub Pages
   </footer>
 </main>
 
@@ -526,31 +460,14 @@ mark.flash{
 (function () {
   'use strict';
 
-  var DOCS = {
-    readme: {
-      file: 'README.md',
-      title: 'skyland-auto-sign · 使用说明',
-      panel: document.getElementById('panel-readme')
-    },
-    changelog: {
-      file: 'CHANGELOG.md',
-      title: 'skyland-auto-sign · 更新记录',
-      panel: document.getElementById('panel-changelog')
-    }
-  };
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var tabsBox = document.querySelector('.tabs');
-  var thumb = document.querySelector('.tab-thumb');
+  var DOC_FILE = 'CHANGELOG.md';
+  var panel = document.getElementById('panel-changelog');
   var loadingEl = document.getElementById('loading');
   var errorEl = document.getElementById('load-error');
   var errorMsgEl = document.getElementById('load-error-msg');
   var toTopBtn = document.getElementById('to-top');
   var scrollbarFill = document.getElementById('scrollbar-fill');
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var current = 'readme';
-  var loaded = { readme: false, changelog: false };
-  var failed = { readme: false, changelog: false };
-  var thumbReady = false;
 
   /* ---------- 工具函数 ---------- */
 
@@ -561,28 +478,9 @@ mark.flash{
     return s.replace(/ /g, '-');
   }
 
-  function positionThumb() {
-    if (!thumb) return;
-    var btn = tabs.filter(function (b) { return b.dataset.tab === current; })[0];
-    if (!btn) return;
-    var width = btn.offsetWidth;
-    if (!width) return;
-    thumb.style.width = width + 'px';
-    thumb.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
-    if (!thumbReady) {
-      thumbReady = true;
-      thumb.style.transition = 'none';
-      requestAnimationFrame(function () { thumb.style.transition = ''; });
-    }
-  }
-
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }
-
   /* ---------- 渲染 ---------- */
 
-  function renderMarkdown(md, panel) {
+  function renderMarkdown(md) {
     var html = window.marked ? window.marked.parse(md) : '';
     if (!html && md) {
       // marked 未加载时退化为纯文本，保证内容仍可阅读
@@ -615,20 +513,14 @@ mark.flash{
       wrap.appendChild(t);
     });
 
-    // 图片懒加载 + 文档互链改为页内切换
+    // 图片懒加载；外链新标签打开
     Array.prototype.forEach.call(panel.querySelectorAll('img'), function (img) {
       img.loading = 'lazy';
       img.decoding = 'async';
     });
     Array.prototype.forEach.call(panel.querySelectorAll('a[href]'), function (a) {
       var href = a.getAttribute('href') || '';
-      if (href === 'README.md' || href === './README.md') {
-        a.setAttribute('href', '#readme');
-        a.setAttribute('data-doc', 'readme');
-      } else if (href === 'CHANGELOG.md' || href === './CHANGELOG.md') {
-        a.setAttribute('href', '#changelog');
-        a.setAttribute('data-doc', 'changelog');
-      } else if (/^https?:\/\//i.test(href)) {
+      if (/^https?:\/\//i.test(href)) {
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
       }
@@ -672,7 +564,7 @@ mark.flash{
     return mermaidPromise;
   }
 
-  function renderMermaid(panel) {
+  function renderMermaid() {
     var blocks = Array.prototype.slice.call(panel.querySelectorAll('pre > code.language-mermaid'));
     if (!blocks.length) return;
     var items = blocks.map(function (code) {
@@ -706,59 +598,13 @@ mark.flash{
     });
   }
 
-  /* ---------- 标签页切换 ---------- */
+  /* ---------- 页内锚点 ---------- */
 
-  function markError(key, message) {
-    failed[key] = true;
-    loaded[key] = true;
-    var panel = DOCS[key].panel;
-    panel.innerHTML =
-      '<div class="state"><div class="error-box"><h2>' +
-      (key === 'readme' ? '使用说明' : '更新记录') +
-      '加载失败</h2><p>' + message + '</p><div class="error-links"><a href="' +
-      DOCS[key].file + '">直接打开 ' + DOCS[key].file + '</a></div></div></div>';
-    panel.hidden = true;
-  }
-
-  function setTab(key, opts) {
-    opts = opts || {};
-    if (!DOCS[key] || !loaded[key]) return;
-    current = key;
-
-    tabs.forEach(function (btn) {
-      var on = btn.dataset.tab === key;
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-      btn.tabIndex = on ? 0 : -1;
-    });
-
-    Object.keys(DOCS).forEach(function (k) {
-      DOCS[k].panel.hidden = (k !== key);
-    });
-
-    document.title = DOCS[key].title;
-
-    if (opts.updateHash !== false) {
-      var target = '#' + key;
-      if (window.location.hash !== target) {
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', target);
-        } else {
-          window.location.hash = key;
-        }
-      }
-    }
-
-    positionThumb();
-    if (!opts.keepScroll) scrollToTop();
-    updateScrollUi();
-  }
-
-  function jumpToAnchor(rawId, panel) {
+  function jumpToAnchor(rawId) {
     var id;
     try { id = decodeURIComponent(rawId); } catch (e) { id = rawId; }
     if (!id) return false;
-    var root = panel || DOCS[current].panel;
-    var target = root.querySelector('[id="' + id.replace(/"/g, '\\"') + '"]');
+    var target = panel.querySelector('[id="' + id.replace(/"/g, '\\"') + '"]');
     if (!target) return false;
     var top = target.getBoundingClientRect().top + window.pageYOffset -
       (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-offset')) || 78) - 16;
@@ -769,54 +615,17 @@ mark.flash{
     return true;
   }
 
-  /* ---------- 事件绑定 ---------- */
-
-  tabsBox.addEventListener('click', function (e) {
-    var btn = e.target.closest ? e.target.closest('.tab') : null;
-    if (!btn || !tabsBox.contains(btn)) return;
-    setTab(btn.dataset.tab);
-  });
-
-  tabsBox.addEventListener('keydown', function (e) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
-    e.preventDefault();
-    var enabled = tabs.filter(function (b) { return loaded[b.dataset.tab]; });
-    if (enabled.length < 2) return;
-    var idx = enabled.map(function (b) { return b.dataset.tab; }).indexOf(current);
-    var next = idx;
-    if (e.key === 'ArrowRight') next = (idx + 1) % enabled.length;
-    if (e.key === 'ArrowLeft') next = (idx - 1 + enabled.length) % enabled.length;
-    if (e.key === 'Home') next = 0;
-    if (e.key === 'End') next = enabled.length - 1;
-    setTab(enabled[next].dataset.tab);
-    enabled[next].focus();
-  });
-
   document.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a') : null;
-    if (!a) return;
+    if (!a || !panel.contains(a)) return;
     var raw = a.getAttribute('href') || '';
-    if (raw === '#readme' || raw === '#changelog') {
-      e.preventDefault();
-      var key = raw.slice(1);
-      setTab(key);
-      if (window.history && window.history.replaceState && window.location.hash !== raw) {
-        window.history.replaceState(null, '', raw);
-      }
-      return;
-    }
-    if (raw.charAt(0) === '#') {
+    if (raw.charAt(0) === '#' && raw.length > 1) {
       e.preventDefault();
       jumpToAnchor(raw.slice(1));
     }
   });
 
-  window.addEventListener('hashchange', function () {
-    var key = window.location.hash.replace(/^#/, '');
-    if ((key === 'readme' || key === 'changelog') && key !== current && loaded[key]) {
-      setTab(key, { updateHash: false });
-    }
-  });
+  /* ---------- 滚动进度与回到顶部 ---------- */
 
   var ticking = false;
   function updateScrollUi() {
@@ -847,19 +656,7 @@ mark.flash{
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   });
 
-  if (window.ResizeObserver && tabsBox) {
-    new ResizeObserver(function () { positionThumb(); }).observe(tabsBox);
-  }
-  window.addEventListener('resize', positionThumb);
-
-  /* ---------- 启动：读取仓库中的两份 Markdown ---------- */
-
-  function loadDoc(key) {
-    return fetch(DOCS[key].file, { cache: 'no-cache' }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.text();
-    });
-  }
+  /* ---------- 启动：读取仓库中的更新记录 ---------- */
 
   if (!window.marked) {
     loadingEl.hidden = true;
@@ -868,30 +665,23 @@ mark.flash{
     return;
   }
 
-  var jobs = Object.keys(DOCS).map(function (key) {
-    return loadDoc(key).then(function (md) {
-      renderMarkdown(md, DOCS[key].panel);
-      loaded[key] = true;
-      renderMermaid(DOCS[key].panel);
-    }).catch(function (err) {
-      markError(key, '无法读取 ' + DOCS[key].file + '（' + (err && err.message ? err.message : '网络错误') + '）。请稍后重试，或直接打开原始文件。');
-    });
-  });
-
-  Promise.all(jobs).then(function () {
+  fetch(DOC_FILE, { cache: 'no-cache' }).then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.text();
+  }).then(function (md) {
+    renderMarkdown(md);
     loadingEl.hidden = true;
-    var startKey = window.location.hash.replace(/^#/, '');
-    if (startKey !== 'changelog' && startKey !== 'readme') startKey = 'readme';
-
-    if (failed[startKey] && !failed[startKey === 'readme' ? 'changelog' : 'readme']) {
-      startKey = startKey === 'readme' ? 'changelog' : 'readme';
-    }
-    setTab(startKey, { keepScroll: true });
-    requestAnimationFrame(positionThumb);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { positionThumb(); });
-    }
+    panel.hidden = false;
+    renderMermaid();
     updateScrollUi();
+    var hash = window.location.hash.replace(/^#/, '');
+    if (hash) {
+      requestAnimationFrame(function () { jumpToAnchor(hash); });
+    }
+  }).catch(function (err) {
+    loadingEl.hidden = true;
+    errorEl.hidden = false;
+    errorMsgEl.textContent = '无法读取 ' + DOC_FILE + '（' + (err && err.message ? err.message : '网络错误') + '）。请稍后重试，或直接打开原始文件。';
   });
 })();
 </script>
