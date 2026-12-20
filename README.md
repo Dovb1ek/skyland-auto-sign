@@ -1,7 +1,5 @@
 # skyland-auto-sign
 
-**文档切换**：[使用说明](README.md)（当前） · [更新记录](CHANGELOG.md) · [网页版导航页](https://dovb1ek.github.io/skyland-auto-sign/)
-
 ## 它能做什么
 
 这是一个放在 GitHub 上自动运行的森空岛小助手。第一次按下面的步骤设置好后，不需要一直开着电脑，它会每天自动帮你：
