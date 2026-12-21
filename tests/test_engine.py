@@ -414,6 +414,47 @@ class TestPushConfig(unittest.TestCase):
         post.assert_called_once()
         self.assertIn('env-key', post.call_args[0][0])
 
+    def test_serverchan_legacy_key_keeps_old_endpoint(self):
+        from push import serverchan3
+
+        resp = mock.Mock(status_code=200, text='ok')
+        with mock.patch.object(serverchan3.requests, 'post', return_value=resp) as post:
+            serverchan3.push_serverchan3(['line'], config={'SC3_SENDKEY': 'sctp12345tFAKEKEY'})
+        post.assert_called_once()
+        self.assertEqual(post.call_args[0][0], 'https://sctapi.ftqq.com/sctp12345tFAKEKEY.send')
+        self.assertEqual(post.call_args.kwargs['json']['desp'], 'line')
+
+    def test_serverchan_max_key_uses_uid_domain(self):
+        from push import serverchan3
+
+        key = 'scx-123456-FAKEKEY'
+        resp = mock.Mock(status_code=200, text='{"code":0}')
+        resp.json.return_value = {'code': 0}
+        with mock.patch.object(serverchan3.requests, 'post', return_value=resp) as post:
+            serverchan3.push_serverchan3(['line'], config={'SC3_SENDKEY': key})
+        post.assert_called_once()
+        self.assertEqual(post.call_args[0][0], f'https://123456.max.ft07.com/{key}.send')
+        self.assertEqual(post.call_args.kwargs['json']['desp'], 'line')
+
+    def test_serverchan_malformed_max_key_is_rejected_without_request(self):
+        from push import serverchan3
+
+        with mock.patch.object(serverchan3.requests, 'post') as post:
+            with self.assertLogs(level='ERROR') as logs:
+                serverchan3.push_serverchan3(['line'], config={'SC3_SENDKEY': 'scx-bad-key'})
+        post.assert_not_called()
+        self.assertTrue(any('格式无法识别' in msg for msg in logs.output))
+
+    def test_serverchan_business_error_in_http_200_is_logged(self):
+        from push import serverchan3
+
+        resp = mock.Mock(status_code=200, text='{"code":10003,"error":"sendkey not found"}')
+        resp.json.return_value = {'code': 10003, 'error': 'sendkey not found'}
+        with mock.patch.object(serverchan3.requests, 'post', return_value=resp):
+            with self.assertLogs(level='ERROR') as logs:
+                serverchan3.push_serverchan3(['line'], config={'SC3_SENDKEY': 'scx-123456-FAKEKEY'})
+        self.assertTrue(any('serverchan推送失败' in msg for msg in logs.output))
+
     def test_push_dispatches_with_config(self):
         pushers = getattr(push, '__available_pusher')
         with mock.patch.dict(pushers, {'serverchan3': mock.Mock(), 'pushplus': mock.Mock(), 'QMSG': mock.Mock()}):

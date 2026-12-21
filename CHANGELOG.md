@@ -2,8 +2,8 @@
 
 **快速跳转**：[最重要的变化](#先看这里最重要的-5-个变化) · [版本时间线](#版本时间线) · [更新速查表](#更新速查表) · [功能新增](#一功能新增n) · [问题修复](#二问题修复b) · [行为调整](#三行为调整a) · [性能优化](#四性能优化p) · [兼容性变化](#五兼容性变化c) · [文档与维护](#六文档与维护d)
 
-> 记录范围：上游原版（补丁前最后一版，提交 `6fc4838`，2026-11-09）→ 当前补丁版（远端 `main`，代码更新至 `7094cd3`，2026-12-20；其后为文档完善与推送服务迁移说明）。  
-> 整理日期：2026-12-20（2026-12-21 补充 Server酱 Max 迁移说明）  
+> 记录范围：上游原版（补丁前最后一版，提交 `6fc4838`，2026-11-09）→ 当前补丁版（远端 `main`，代码主体更新至 `7094cd3`，2026-12-20；2026-12-21 另有推送模块双 Key 兼容改动 C6，其余为文档完善）。  
+> 整理日期：2026-12-20（2026-12-21 补充 Server酱 Max 迁移说明与推送模块双 Key 兼容）  
 > 本文面向普通 GitHub 浏览者编写：不需要编程基础，也能看懂每次改动「改了什么、影响谁、怎么看效果、要注意什么」。
 
 ---
@@ -30,6 +30,7 @@
 | 共享核心同步 | 2026-12-20 | `7094cd3` | 统一运行入口与请求超时、推送配置调整、新增自动化测试、README 精简 |
 | 文档完善 | 2026-12-20 | `b949a58`～`b69493a` | README 补充 Token 获取、流程图、精简重构与面向新手的重写 |
 | 推送服务升级 | 2026-12-21 | 仅文档更新 | 说明 Server酱³ 停止运营与迁移至 Server酱 Max，原 SendKey 与接口继续可用 |
+| 推送双 Key 兼容 | 2026-12-21 | 本次代码提交（C6） | 推送模块支持 Server酱 Max 新 Key（`scx-`），与旧 SC3 Key 双兼容 |
 
 ---
 
@@ -65,6 +66,7 @@
 | [C3](#c3-新增环境变量原有配置继续可用) | 兼容性变化 | 新增环境变量，原有 `TOKEN` 等配置继续可用 |
 | [C4](#c4-新增共享运行核心模块actions-使用方式不变) | 兼容性变化 | 新增共享运行核心模块，Actions 使用方式保持不变 |
 | [C5](#c5-推送服务升级为-server酱-max-并保持旧-key-与接口兼容) | 兼容性变化 | 推送服务迁移至 Server酱 Max，原 SendKey 与接口继续可用 |
+| [C6](#c6-推送模块适配-server酱-max-新-key与旧-key-双兼容) | 兼容性变化 | 推送模块支持 Server酱 Max 新 Key（`scx-`），与旧 SC3 Key 双兼容 |
 | [D1](#d1-readme-全面重写面向零基础用户) | 文档与维护 | README 全面重写，面向零基础用户 |
 | [D2](#d2-新增自动化测试) | 文档与维护 | 新增自动化测试，覆盖核心流程 |
 
@@ -374,8 +376,23 @@
 - **涉及文件**：`README.md`（仅文档更新，运行代码无改动）
 - **用户可见效果**：按 README 完成迁移后，推送标题、内容与接收方式和以前一致，仍由 Server酱 App 送达手机；不需要重新注册账号或更换 Secret。
 - **注意事项**：
-  - Server酱 Max 新版 `POST https://<uid>.max.ft07.com/v1/send` 接口与 `scx-` 开头的全新 SendKey 当前代码尚未接入；请在迁移时继续使用原 `sctp...` 主 SendKey，不要把它替换成 `scx-` 新 Key（除非后续代码完成适配）。
+  - Server酱 Max 新版 `POST https://<uid>.max.ft07.com/v1/send` 接口与 `scx-` 开头的全新 SendKey 在本次文档更新时尚未接入，已由 [C6](#c6-推送模块适配-server酱-max-新-key与旧-key-双兼容) 完成代码适配；旧 `sctp...` 主 SendKey 仍可继续使用，无需更换。
   - 迁移步骤以官方文档为准：[SC3 老用户迁移指南](https://doc.max.ft07.com/quickstart/sc3/)、[兼容接口规范](https://doc.max.ft07.com/api/compat.md)；请勿把真实 SendKey 写入代码、日志或公开文档。
+
+### C6 推送模块适配 Server酱 Max 新 Key，与旧 Key 双兼容
+
+- **变更前**：推送模块把请求地址固定写为 `https://sctapi.ftqq.com/{SendKey}.send`，只能使用旧 `sctp...` 主 SendKey（或开启「旧 Key 接管」后的旧 Key）；`scx-` 开头的 Server酱 Max 新 Key 会因入口域名与 Key 不匹配而失败（HTTP 400、`code` 40001）。
+- **变更后**：`push_serverchan3()` 按 `SC3_SENDKEY` 的内容自动选择推送入口，不新增配置项：
+  - `scx-<uid>-<密钥>`：从 Key 中解析 uid，请求 `https://<uid>.max.ft07.com/{SendKey}.send`（Server酱 Max 的 SCT 兼容入口）；
+  - 其他（如 `sctp...`）：保持原 `https://sctapi.ftqq.com/{SendKey}.send` 不变。
+  - 成功判定保留 HTTP 200 检查，并在响应 JSON 带 `code` 时要求 `code` 为 `0`；格式不合法的 `scx-` Key 会直接记录错误日志并跳过本次推送，不发出请求。
+- **影响范围**：配置了 `SC3_SENDKEY` 的用户；未配置手机推送的用户不受影响。
+- **涉及文件**：`src/push/serverchan3.py`、`tests/test_engine.py`、`README.md`、`CHANGELOG.md`
+- **用户可见效果**：旧 `sctp...` 主 SendKey 与 Server酱 Max 新 `scx-...` SendKey 都可直接填入同一个 `SC3_SENDKEY`，推送标题、正文格式和手机接收方式与原来一致；已开启「旧 Key 接管」的迁移用户同样无需改动。
+- **注意事项**：
+  - `SC3_SENDKEY` 只能填一个 SendKey，新旧 Key 不要用逗号拼接；新 Key 请从 Server酱 Max 控制台「Key 管理」完整复制。
+  - 仍未接入新版 `POST https://<uid>.max.ft07.com/v1/send` 接口与 Bot API；现有推送只使用两套官方兼容入口，详见 [兼容接口文档](https://doc.max.ft07.com/api/compat.md)。
+  - 请勿把真实 SendKey 写入代码、日志或文档；新增的 4 项单元测试只使用假 Key。
 
 ---
 

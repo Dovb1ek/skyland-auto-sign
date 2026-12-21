@@ -11,7 +11,7 @@
 - **完成游戏签到**：为账号里已绑定的角色（如《明日方舟》《明日方舟：终末地》）领取每日签到奖励。
 - **完成终末地社区任务**：在《明日方舟：终末地》森空岛版区自动检票、浏览、点赞、分享和评论。
 - **管理多个账号**：一个仓库可以放多个账号的凭证，一次全部处理。
-- **手机接收结果**：可选通过 Server酱 Max（兼容原 Server酱³ 的旧 Key）把运行结果推送到手机。
+- **手机接收结果**：可选通过 Server酱（旧 Server酱³ Key 与 Server酱 Max 新 Key 均支持）把运行结果推送到手机。
 - **失败有提醒**：默认在任务失败时让 GitHub 发邮件提醒，不会悄悄漏签。
 
 ## 每次运行会自动做什么
@@ -87,13 +87,13 @@ GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操�
 | 名称 | 是否必填 | 填写内容 | 作用 |
 | --- | --- | --- | --- |
 | `TOKEN` | 必填 | 第一步取得的凭证；多个账号用英文逗号连接 | 让程序登录账号并完成任务 |
-| `SC3_SENDKEY` | 可选 | Server酱 主 SendKey（原 Server酱³ 形如 `sctp12345tXXXX...`） | 把每次运行结果推送到手机 |
+| `SC3_SENDKEY` | 可选 | Server酱 SendKey：旧 Server酱³ 主 SendKey（形如 `sctp12345tXXXX...`）或 Server酱 Max 新 Key（形如 `scx-<uid>-...`） | 把每次运行结果推送到手机 |
 
 注意：
 
 - 名称必须和表格完全一致，全部大写，不要多空格。
 - **推送服务说明**：Server酱³ 将于 2027 年第一季度停止运营，新版本为 [Server酱 Max](https://max.ft07.com/)。原 Server酱³ 用户可打开 [快速迁移入口](https://max.ft07.com/mo3)，输入主 SendKey 和邮箱，按提示安装并登录 Server酱 Max App、开启「旧 Key 接管」；完成后原 `SC3_SENDKEY`（`sctp...` 主 SendKey）和工作流都无需修改，程序现有推送地址会自动转发到 Server酱 Max，子 AppKey 与原 `scm...@ft07.com` 收件邮箱也会一并延续。详细步骤见 [SC3 老用户迁移指南](https://doc.max.ft07.com/quickstart/sc3/)。不填也能正常使用，只是不会收到手机推送。
-- **关于新 Key**：如果你在 Server酱 Max 中新申请了 `scx-` 开头的新 SendKey，它使用的推送域名与旧接口不同，当前代码尚未支持；请先使用原 SC3 主 SendKey 完成迁移，不要直接把现有 `SC3_SENDKEY` 换成 `scx-` 新 Key。
+- **关于新 Key**：Server酱 Max 的 `scx-` 新 Key 现已支持，直接填进同一个 `SC3_SENDKEY` 即可，工作流无需修改。程序会自动从 Key 中识别你的专属域名（`https://<uid>.max.ft07.com/...`）并发送，不需要开启「旧 Key 接管」；原 `sctp...` 主 SendKey 也继续可用。`SC3_SENDKEY` 只能填一个 SendKey，新旧两种 Key 请二选一，不要用逗号拼接。
 
 ### 失败时要不要发邮件提醒？
 
@@ -125,4 +125,4 @@ GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操�
 - 程序会自动完成森空岛请求接口、接口签名校验和设备参数处理，日常使用不需要理解或配置这些细节；相关实现见 `src/skyland.py`、`src/community.py`、`src/SecuritySm.py`。
 - 终末地社区任务的接口来自社区逆向整理，没有官方文档；如果森空岛日后改版，相关任务可能暂时失效，以运行日志提示为准，已完成的游戏签到不受影响。
 - 默认在每天北京时间约 05:23 运行。高级用户可以编辑 `.github/workflows/auto_sign.yaml` 调整定时或环境变量：`SKYLAND_COMMUNITY=off` 关闭社区任务，`SKYLAND_COMMENT=off` 关闭评论，`SKYLAND_COMMENT_CHECK=off` 关闭评论进度检查；用 `SKYLAND_VIEW_COUNT`、`SKYLAND_LIKE_COUNT`、`SKYLAND_SHARE_COUNT`、`SKYLAND_COMMENT_COUNT` 调整数量，用 `SKYLAND_COMMENT_TEXTS`（竖线 `|` 分隔）自定义评论文案。
-- 手机推送目前仍使用原 Server酱³ 的兼容接口（`sctapi.ftqq.com/{SendKey}.send`），不依赖已被移除的 Bot API；在 Server酱 Max 开启「旧 Key 接管」后由官方自动转入，无需修改代码或 Secret。Server酱 Max 的新版 `POST /v1/send` 与 `scx-` 新 Key 尚未接入，接口规范见 [兼容接口文档](https://doc.max.ft07.com/api/compat.md)。
+- 手机推送兼容新旧两种 SendKey，都填在同一个 `SC3_SENDKEY` 中：`sctp...`（原 Server酱³ 主 SendKey）请求 `https://sctapi.ftqq.com/{SendKey}.send`，在 Server酱 Max 开启「旧 Key 接管」后由官方自动转入；`scx-<uid>-...`（Server酱 Max 新 Key）由程序自动解析 uid 并请求 `https://<uid>.max.ft07.com/{SendKey}.send` 的 SCT 兼容入口。两种方式都不依赖已被移除的 Bot API，也未调用新版 `POST /v1/send`；格式不正确的 `scx-` Key 会直接记录错误日志而不发送。接口规范见 [兼容接口文档](https://doc.max.ft07.com/api/compat.md)。
