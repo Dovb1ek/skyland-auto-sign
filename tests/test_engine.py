@@ -251,6 +251,21 @@ class TestWorkflowCommunityConfig(unittest.TestCase):
             self.assertIn(expected, text)
 
 
+class TestKeepaliveWorkflow(unittest.TestCase):
+    """保活工作流按月触发，并且只在保活任务上申请写权限。"""
+
+    def test_keepalive_workflow(self):
+        text = (ROOT / '.github' / 'workflows' / 'keepalive.yml').read_text(encoding='utf-8')
+        self.assertIn("cron: '17 3 1 * *'", text)
+        self.assertIn('workflow_dispatch:', text)
+        self.assertIn('permissions:\n      contents: write', text)
+        self.assertIn('git commit --allow-empty', text)
+        self.assertIn('git push origin', text)
+        main_text = (ROOT / '.github' / 'workflows' / 'auto_sign.yaml').read_text(encoding='utf-8')
+        self.assertIn('permissions:\n  contents: read', main_text)
+        self.assertNotIn('contents: write', main_text)
+
+
 class TestEngine(unittest.TestCase):
     def setUp(self):
         clean_env()

@@ -16,10 +16,11 @@
 | `src/http_client.py` | 统一超时的请求封装，以及桌面端的直连 / 本机代理切换 |
 | `src/push/` | 推送层：`__init__.py` 分发、`_config.py` 取值、`serverchan3.py` / `pushplus.py` / `qmsg.py` 三个渠道 |
 | `src/index.py` | 旧版华为云函数入口，模块加载就执行，Actions 不使用 |
-| `tests/test_engine.py` | 单元测试，36 项 |
+| `tests/test_engine.py` | 单元测试，37 项 |
 | `test/test_sign.py` | 旧的手工签名示例，不在单元测试内，调用方式已与当前函数不一致 |
 | `index.html`、`assets/site/marked.min.js` | GitHub Pages 页面：读取 `CHANGELOG.md` 并渲染 |
 | `.github/workflows/auto_sign.yaml` | 定时与手动触发的工作流 |
+| `.github/workflows/keepalive.yml` | 每月空提交保活，防止公开仓库的定时工作流因 60 天无活动被暂停 |
 | `Dockerfile`、`.build/` | 容器镜像与旧版云函数 / Windows 程序的打包脚本 |
 
 ## 一次运行的流程
@@ -136,7 +137,7 @@ Token 解析顺序是环境变量 `TOKEN` → 当前目录 `TOKEN.txt` → 只�
 - `community.CommunityConfig` 不传时回退环境变量，传入时只看传入值；`config_from_env()` 保留给旧调用方。
 - `http_client` 未调用 `configure()` 时保持 `requests` 的默认行为，不受桌面端代理设置影响。
 
-改动共享文件要同时保证本仓库 36 项测试通过，桌面端仓库也有自己的测试，需要一并跑。
+改动共享文件要同时保证本仓库 37 项测试通过，桌面端仓库也有自己的测试，需要一并跑。
 
 ## 已知限制
 

@@ -29,13 +29,14 @@ Windows PowerShell 用 `$env:TOKEN = '你的Token'`，cmd 用 `set TOKEN=你的T
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
-当前 36 项，约 1 秒内跑完。测试按类分布：
+当前 37 项，约 1 秒内跑完。测试按类分布：
 
 | 测试类 | 覆盖内容 |
 | --- | --- |
 | `TestImportAndTokenResolution` | 导入无网络 / 环境副作用、设备参数延迟获取、Token 逗号解析与去重、登录失效不删文件 |
 | `TestCommunityConfig` | 显式配置优先、评论进度只补差额、已完成跳过、总开关关闭不发请求、评论上限 5 条、环境变量兼容 |
 | `TestWorkflowCommunityConfig` | 工作流是否为八个 `SKYLAND_*` 配置项写好了 `secrets.X \|\| vars.X` 映射 |
+| `TestKeepaliveWorkflow` | 保活工作流是否按月触发、只推送空提交，并且只在保活任务上申请 `contents: write` |
 | `TestEngine` | 选项默认值与解析、`run_once` 转发社区配置、推送开关、异常兜底、多账号编排、`main` 退出码 |
 | `TestPushConfig` | 显式配置不回退环境变量、旧 Key / 新 Key 地址、非法 `scx-` 不发请求、HTTP 200 业务错误留日志 |
 | `TestHttpClient` | 默认超时、直连与代理模式、端口校验、代理检测不泄露地址 |
