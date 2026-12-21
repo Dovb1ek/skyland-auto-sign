@@ -1,5 +1,7 @@
 # run main.py
 name: Auto Sign
+permissions:
+  contents: read
 on:
   schedule:
     # UTC 21:23 = 北京时间 05:23，避开整点高峰，且已在游戏每日重置之后
@@ -42,4 +44,8 @@ jobs:
           SKYLAND_COMMENT_COUNT: ${{ secrets.SKYLAND_COMMENT_COUNT || vars.SKYLAND_COMMENT_COUNT }}
           SKYLAND_COMMENT_TEXTS: ${{ secrets.SKYLAND_COMMENT_TEXTS || vars.SKYLAND_COMMENT_TEXTS }}
         run: |
+          if [ -z "$TOKEN" ]; then
+            echo "未配置 TOKEN Secret，跳过本次签到。请按 README 第三步在 Secrets 中添加 TOKEN 后重试。"
+            exit 0
+          fi
           python src/main.py

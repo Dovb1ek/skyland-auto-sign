@@ -33,7 +33,7 @@
 
 ```mermaid
 flowchart LR
-    A["1. 取得 Token"] --> B["2. 上传到自己的 GitHub 仓库"]
+    A["1. 取得 Token"] --> B["2. 创建自己的仓库（模板或 Fork）"]
     B --> C["3. 填写必填凭证"]
     C --> D["4. 启用并试跑一次"]
 ```
@@ -68,12 +68,24 @@ flowchart LR
 
 ### 第二步：把项目放到自己的 GitHub 仓库
 
-GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操作都在你自己的 GitHub 账号里完成。
+在项目主页点绿色 **Use this template → Create a new repository**（推荐；页面没有这个按钮时用 Fork 或下面的 ZIP 方式），也可以点 **Fork**。两种方式都会在你的账号下生成一份归你所有的仓库，区别如下：
 
-1. 登录 [GitHub](https://github.com/)（还没有账号的话免费注册一个）。
-2. 点右上角 **+ → New repository** 新建一个仓库，填一个名称，建议选择 **Private（私有）**，然后按提示创建。
-3. 在当前项目页面点绿色 **Code → Download ZIP**，下载压缩包并解压到电脑。
-4. 打开刚刚新建的仓库，点 **Add file → Upload files**，把解压后的全部文件和文件夹一起拖进去（包括以点开头、可能默认隐藏的 `.github` 文件夹），然后点 **Commit changes** 保存。
+| 对比项 | Use this template（推荐） | Fork |
+| --- | --- | --- |
+| 仓库关系 | 生成全新独立仓库，与模板仓库不关联 | 保留 Fork 关系，页面显示 fork 自原仓库 |
+| Actions 初始状态 | 个人账号下默认开启，定时任务直接生效 | 默认关闭，需要先到 Actions 页面启用 |
+| 名称与说明 | 可以自己填写 | 沿用原仓库名，创建后也可修改 |
+| 跟进上游更新 | 不会自动同步，需要对照 [更新记录](CHANGELOG.md) 手动改 | 可以用 **Sync fork** 拉取上游更新 |
+| 适合 | 只想稳定使用签到功能 | 想跟进后续更新或反馈问题 |
+
+使用提醒：
+
+- 两种方式都不会复制原仓库的 Secrets、Variables 和运行记录，`TOKEN` 等配置必须按第三步在自己的仓库里重新填写；也不要把自己的 Token 填进模板仓库或别人的仓库。
+- 用模板创建后，定时任务在仓库创建时就已经生效，不需要先手动运行来“激活”；第四步点 **Run workflow** 只是为了马上验证配置，不用等到第二天。
+- 没有填 `TOKEN` 时，到点触发会打印提示并跳过本次签到，任务显示成功；填好 `TOKEN` 后，下一次定时或手动运行就会正常执行。
+- Fork 启用 Actions 后也按同一个 cron 自动运行；点 **Sync fork** 前先确认有没有自己的改动，有冲突要先处理。
+- 公开仓库连续 60 天没有任何活动时，GitHub 会暂停定时工作流，到 Actions 页面重新启用即可。
+- 不想用这两种方式，也可以点 **Code → Download ZIP** 解压后上传到自己新建的空仓库（记得包含隐藏的 `.github` 文件夹），效果相同，只是以后更新更麻烦。
 
 ### 第三步：必填凭证与可选项
 
@@ -111,10 +123,10 @@ GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操�
 
 ### 第四步：启用自动任务并试跑一次
 
-1. 在自己仓库顶部点 **Actions**。如果提示需要启用，点 **I understand my workflows, go ahead and enable them**（或 **Enable workflow**）。
+1. 在自己仓库顶部点 **Actions**。Fork 仓库默认关闭 Actions，按提示点 **I understand my workflows, go ahead and enable them**（或 **Enable workflow**）；用模板创建的仓库默认已开启，可跳过这步。
 2. 点左侧的 **Auto Sign**，再点右侧 **Run workflow → Run workflow**，手动运行一次。
 3. 等一两分钟刷新页面，点开最新一次运行查看结果。
-4. 试跑成功后，它会在每天北京时间约 **05:23** 自动运行，之后不需要再手动操作；想换时间的话，见 [运行时间](docs/configuration.md#运行时间)。
+4. 之后每天北京时间约 **05:23** 会自动运行，不需要再手动点；想换时间的话，见 [运行时间](docs/configuration.md#运行时间)。
 
 ## 运行结果怎么看
 
