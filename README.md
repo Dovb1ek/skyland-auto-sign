@@ -36,7 +36,7 @@
 ```mermaid
 flowchart TD
     A["1. 取得登录凭证 Token"] --> B["2. 把项目上传到自己的 GitHub 仓库"]
-    B --> C["3. 填写 TOKEN（必填）<br/>SC3_SENDKEY（可选）"]
+    B --> C["3. 填写 TOKEN（必填）<br/>SC3_SENDKEY（可选）<br/>社区任务开关（可选）"]
     C --> D["4. 在 Actions 页面启用并试跑一次"]
     D --> E["以后每天自动运行：<br/>游戏签到 + 终末地社区任务"]
     E --> F{"是否全部完成？"}
@@ -95,6 +95,29 @@ GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操�
 - **推送服务说明**：Server酱³ 将于 2027 年第一季度停止运营，新版本为 [Server酱 Max](https://max.ft07.com/)。原 Server酱³ 用户可打开 [快速迁移入口](https://max.ft07.com/mo3)，输入主 SendKey 和邮箱，按提示安装并登录 Server酱 Max App、开启「旧 Key 接管」；完成后原 `SC3_SENDKEY`（`sctp...` 主 SendKey）和工作流都无需修改，程序现有推送地址会自动转发到 Server酱 Max，子 AppKey 与原 `scm...@ft07.com` 收件邮箱也会一并延续。详细步骤见 [SC3 老用户迁移指南](https://doc.max.ft07.com/quickstart/sc3/)。不填也能正常使用，只是不会收到手机推送。
 - **关于新 Key**：Server酱 Max 的 `scx-` 新 Key 现已支持，直接填进同一个 `SC3_SENDKEY` 即可，工作流无需修改。程序会自动从 Key 中识别你的专属域名（`https://<uid>.max.ft07.com/...`）并发送，不需要开启「旧 Key 接管」；原 `sctp...` 主 SendKey 也继续可用。`SC3_SENDKEY` 只能填一个 SendKey，新旧两种 Key 请二选一，不要用逗号拼接。
 
+### 社区任务怎么开关和调整数量？（可选）
+
+社区任务默认全部开启，数量也已按每日任务需求设好，**以下任何一项都不填也能正常使用**。想关闭某项或调整数量时，在同一个 **Secrets** 页面点 **New repository secret**，按需新建下表条目（这些配置不敏感，建在 **Variables** 区域同样生效；同名时 Secrets 优先）：
+
+| 名称 | 填写内容 | 不填时的默认行为 |
+| --- | --- | --- |
+| `SKYLAND_COMMUNITY` | 填 `off` 关闭全部社区任务（终末地版区检票、浏览、点赞、分享、评论都不做，只保留游戏签到） | 开启全部社区任务 |
+| `SKYLAND_COMMENT` | 填 `off` 关闭随机评论，其余社区任务照常 | 开启评论（每天最多 5 条） |
+| `SKYLAND_COMMENT_CHECK` | 填 `off` 关闭评论前的今日进度查询，直接按配置条数评论（重跑时可能重复评论，一般不建议关闭） | 先查今日进度，只补差额 |
+| `SKYLAND_VIEW_COUNT` | 浏览帖子篇数，填数字（如 `5`；填 `0` 不浏览） | `5` |
+| `SKYLAND_LIKE_COUNT` | 点赞帖子篇数，填数字（如 `10`；填 `0` 不点赞） | `10` |
+| `SKYLAND_SHARE_COUNT` | 分享次数，填数字（如 `1`；填 `0` 不分享） | `1` |
+| `SKYLAND_COMMENT_COUNT` | 每日评论条数，填 `0`～`5`（超过 5 也只按 5 条执行；填 `0` 不评论） | `5` |
+| `SKYLAND_COMMENT_TEXTS` | 自定义评论文案，多条用竖线 `\|` 分隔（也可以换行）；不填用内置的 5 条友善文案 | 内置 5 条文案 |
+
+注意：
+
+- 不需要的项**不要新建**即可；开关类填 `off`、`0`、`false`、`no` 都表示关闭，填 `on` 或其他内容表示开启。
+- 数量类请填非负整数；填成非数字时日志会提示并回退到默认值。评论条数硬性上限为 5 条（单账号每日评论任务上限）。
+- 评论文案本身不要包含竖线 `|`，它是多条文案的分隔符；例如填 `写得很用心，支持一下|感谢分享，学到了` 会拆成两条，按打乱后的顺序轮流使用。
+- 只关闭评论时，仍会完成检票、浏览、点赞和分享；关闭 `SKYLAND_COMMUNITY` 则只做游戏签到。未绑定终末地版区的账号会自动跳过社区任务，不会报错。
+- 名称同样必须全部大写、不要多空格；工作流已自动把同名 Secret / Variable 传入程序，不需要修改 `.github/workflows/auto_sign.yaml`。
+
 ### 失败时要不要发邮件提醒？
 
 **默认会提醒**：只要签到或主要步骤失败，GitHub 会把这次运行标成失败，并通常会发邮件提醒你。
@@ -124,5 +147,5 @@ GitHub 仓库可以理解为存放项目文件的云端文件夹，下面的操�
 
 - 程序会自动完成森空岛请求接口、接口签名校验和设备参数处理，日常使用不需要理解或配置这些细节；相关实现见 `src/skyland.py`、`src/community.py`、`src/SecuritySm.py`。
 - 终末地社区任务的接口来自社区逆向整理，没有官方文档；如果森空岛日后改版，相关任务可能暂时失效，以运行日志提示为准，已完成的游戏签到不受影响。
-- 默认在每天北京时间约 05:23 运行。高级用户可以编辑 `.github/workflows/auto_sign.yaml` 调整定时或环境变量：`SKYLAND_COMMUNITY=off` 关闭社区任务，`SKYLAND_COMMENT=off` 关闭评论，`SKYLAND_COMMENT_CHECK=off` 关闭评论进度检查；用 `SKYLAND_VIEW_COUNT`、`SKYLAND_LIKE_COUNT`、`SKYLAND_SHARE_COUNT`、`SKYLAND_COMMENT_COUNT` 调整数量，用 `SKYLAND_COMMENT_TEXTS`（竖线 `|` 分隔）自定义评论文案。
+- 默认在每天北京时间约 05:23 运行。高级用户可以编辑 `.github/workflows/auto_sign.yaml` 调整定时；社区任务开关与数量除了在第三步通过 Secrets / Variables 配置外，也可以直接在工作流的 `env:` 中设置同名环境变量：`SKYLAND_COMMUNITY=off` 关闭社区任务，`SKYLAND_COMMENT=off` 关闭评论，`SKYLAND_COMMENT_CHECK=off` 关闭评论进度检查；用 `SKYLAND_VIEW_COUNT`、`SKYLAND_LIKE_COUNT`、`SKYLAND_SHARE_COUNT`、`SKYLAND_COMMENT_COUNT` 调整数量，用 `SKYLAND_COMMENT_TEXTS`（竖线 `|` 分隔）自定义评论文案。
 - 手机推送兼容新旧两种 SendKey，都填在同一个 `SC3_SENDKEY` 中：`sctp...`（原 Server酱³ 主 SendKey）请求 `https://sctapi.ftqq.com/{SendKey}.send`，在 Server酱 Max 开启「旧 Key 接管」后由官方自动转入；`scx-<uid>-...`（Server酱 Max 新 Key）由程序自动解析 uid 并请求 `https://<uid>.max.ft07.com/{SendKey}.send` 的 SCT 兼容入口。两种方式都不依赖已被移除的 Bot API，也未调用新版 `POST /v1/send`；格式不正确的 `scx-` Key 会直接记录错误日志而不发送。接口规范见 [兼容接口文档](https://doc.max.ft07.com/api/compat.md)。

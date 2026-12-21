@@ -31,5 +31,15 @@ jobs:
           SC3_SENDKEY: ${{ secrets.SC3_SENDKEY }}
           SC3_UID: ${{ secrets.SC3_UID }}
           EXIT_WHEN_FAIL: ${{ vars.EXIT_WHEN_FAIL || 'on' }}
+          # 社区任务可选配置：在仓库 Settings → Secrets and variables → Actions 中按需新建
+          # 同名 Secret 或 Variable 即可生效（同名时 Secret 优先）；不设置时为空，程序按默认值运行
+          SKYLAND_COMMUNITY: ${{ secrets.SKYLAND_COMMUNITY || vars.SKYLAND_COMMUNITY }}
+          SKYLAND_COMMENT: ${{ secrets.SKYLAND_COMMENT || vars.SKYLAND_COMMENT }}
+          SKYLAND_COMMENT_CHECK: ${{ secrets.SKYLAND_COMMENT_CHECK || vars.SKYLAND_COMMENT_CHECK }}
+          SKYLAND_VIEW_COUNT: ${{ secrets.SKYLAND_VIEW_COUNT || vars.SKYLAND_VIEW_COUNT }}
+          SKYLAND_LIKE_COUNT: ${{ secrets.SKYLAND_LIKE_COUNT || vars.SKYLAND_LIKE_COUNT }}
+          SKYLAND_SHARE_COUNT: ${{ secrets.SKYLAND_SHARE_COUNT || vars.SKYLAND_SHARE_COUNT }}
+          SKYLAND_COMMENT_COUNT: ${{ secrets.SKYLAND_COMMENT_COUNT || vars.SKYLAND_COMMENT_COUNT }}
+          SKYLAND_COMMENT_TEXTS: ${{ secrets.SKYLAND_COMMENT_TEXTS || vars.SKYLAND_COMMENT_TEXTS }}
         run: |
           python src/main.py

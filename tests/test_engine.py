@@ -236,6 +236,21 @@ class TestCommunityConfig(unittest.TestCase):
         self.assertEqual(set(texts), {'自定义文案一', '自定义文案二'})
 
 
+class TestWorkflowCommunityConfig(unittest.TestCase):
+    """工作流要把社区任务可选配置从同名 Secret / Variable 透传到运行环境。"""
+
+    def test_workflow_forwards_community_switches(self):
+        text = (ROOT / '.github' / 'workflows' / 'auto_sign.yaml').read_text(encoding='utf-8')
+        names = (
+            'SKYLAND_COMMUNITY', 'SKYLAND_COMMENT', 'SKYLAND_COMMENT_CHECK',
+            'SKYLAND_VIEW_COUNT', 'SKYLAND_LIKE_COUNT', 'SKYLAND_SHARE_COUNT',
+            'SKYLAND_COMMENT_COUNT', 'SKYLAND_COMMENT_TEXTS',
+        )
+        for name in names:
+            expected = '{0}: ${{{{ secrets.{0} || vars.{0} }}}}'.format(name)
+            self.assertIn(expected, text)
+
+
 class TestEngine(unittest.TestCase):
     def setUp(self):
         clean_env()
